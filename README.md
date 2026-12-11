@@ -10,16 +10,22 @@ cargo install pearl-keys-playground
 pearl-keys
 ```
 
-`pearl-keys` opens a sample draft in vim's Insert mode. Type, press `Esc`,
-move with `h/j/k/l`, search with `/`, switch to emacs with `F2` and try
-`C-f`, `C-k`, `C-y` and `C-s`. Nothing is written to disk; `F3` puts the
-sample back.
+`pearl-keys` opens on a plain text field. `F2` walks plain → vim → emacs →
+plain; each switch clears the screen and writes that style's own ASCII
+banner into the draft, with the caret on the blank line directly underneath.
+Type in plain, press `Esc` and move with `h/j/k/l` in vim, or try `C-f`,
+`C-k`, `C-y` and `C-s` in emacs. Nothing is written to disk; `F3` puts the
+banner back.
+
+The three banners are deliberately different. If switching only changed the
+status line, the difference between the editors would be something you had
+to read; a new logo on a cleared screen makes the change something you see.
 
 | Key | Meaning |
 | --- | --- |
 | `F1` | show or hide the key list for the live style |
-| `F2` | switch between vim and emacs, keeping the words |
-| `F3` | reset the draft and both editors |
+| `F2` | next style: plain → vim → emacs → plain, with a clean draft |
+| `F3` | reset the draft and all three editors |
 | `Ctrl-Q` | leave |
 
 Every other key goes to the live editor. The status line names the style,
@@ -36,8 +42,9 @@ a terminal stack it never uses. This crate owns that stack instead, and
 depends on all three libraries as a host should.
 
 The `gwt!` stories here cover the host half -- which key reaches which
-editor, that switching styles keeps the draft, that host keys stay out of
-it, and that the caret can be seen. The editors' own stories live in their
+editor, that switching styles clears the draft and draws the right banner,
+that the caret lands under it, that host keys stay out of the buffer, and
+that the caret can be seen. The editors' own stories live in their
 repositories.
 
 ## Keyboard support

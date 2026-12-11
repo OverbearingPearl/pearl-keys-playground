@@ -38,6 +38,13 @@ pub fn lines(buffer: &Buffer) -> Vec<Line<'static>> {
 
     for c in buffer.text().chars() {
         if c == '\n' {
+            // A caret on an empty line has no character to reverse. Draw a
+            // space before the break so the hand can see where keys land.
+            if at == caret {
+                rows.last_mut()
+                    .unwrap()
+                    .push(Span::styled(" ", style(Mark::Caret)));
+            }
             rows.push(Vec::new());
             at += 1;
             continue;

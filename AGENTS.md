@@ -1,9 +1,10 @@
 # Instructions for pi
 
 This repository holds the playground for the editor crates of the PEARL
-family: a terminal that lets a person try pearl-vim and pearl-emacs keys in
-one shared draft. It is not an editor: the keys and the buffer belong to the
-libraries, and this crate only owns the screen and the host keys.
+family: a terminal that lets a person try plain, pearl-vim and pearl-emacs
+keys in one shared draft. It is not an editor: the keys and the buffer
+belong to the libraries, and this crate only owns the screen and the host
+keys.
 
 ## What a change owes
 

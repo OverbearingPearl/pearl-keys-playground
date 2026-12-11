@@ -1,4 +1,5 @@
-//! pearl-keys-playground --- A terminal to try pearl's vim and emacs keys.
+//! pearl-keys-playground --- A terminal to try pearl's plain, vim and emacs
+//! keys.
 //!
 //! The editors own the keys, `pearl-text` owns the buffer, and this file owns
 //! the screen and the few keys no editor can have: F1 for help, F2 to switch
@@ -16,7 +17,7 @@ use crossterm::terminal::{
     supports_keyboard_enhancement,
 };
 use keys::Action;
-use pearl_keys_playground::app::{App, Style};
+use pearl_keys_playground::app::App;
 use pearl_keys_playground::keys;
 use pearl_keys_playground::view;
 use ratatui::Terminal;
@@ -71,8 +72,14 @@ fn run(terminal: &mut Terminal<CrosstermBackend<io::Stdout>>, editor: &mut App) 
             match keys::decode(event) {
                 Some(Action::Quit) => return Ok(()),
                 Some(Action::Help) => editor.toggle_help(),
-                Some(Action::Style) => editor.toggle_style(),
-                Some(Action::Reset) => editor.reset(),
+                Some(Action::Style) => {
+                    editor.toggle_style();
+                    terminal.clear()?;
+                }
+                Some(Action::Reset) => {
+                    editor.reset();
+                    terminal.clear()?;
+                }
                 Some(Action::Edit(key)) => {
                     editor.press(key);
                 }
@@ -91,10 +98,7 @@ fn draw(area: Rect, frame: &mut ratatui::Frame, editor: &App) {
     ])
     .areas(area);
 
-    let style = match editor.style() {
-        Style::Vim => "vim",
-        Style::Emacs => "emacs",
-    };
+    let style = editor.style().name();
     let header = Line::from(vec![
         Span::styled(
             " pearl-keys-playground ",

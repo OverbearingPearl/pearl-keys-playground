@@ -1,9 +1,9 @@
-//! playground-tests --- Stories for the host around the two editors.
+//! playground-tests --- Stories for the host around the three editors.
 //!
 //! The editors' own stories live in their crates. These ones are about the
 //! playground: that a key reaches the live style, that switching styles
-//! keeps the words, that host keys stay out of the draft, and that the
-//! screen can see the caret and the query.
+//! clears the draft and puts a new banner under the caret, that host keys
+//! stay out of the draft, and that the screen can see the caret and a query.
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use pearl_gwt::gwt;
@@ -18,46 +18,95 @@ fn type_key(editor: &mut App, c: char) -> Outcome {
 }
 
 gwt! {
-    given "a playground that starts in vim"
+    given "a playground that starts plain"
     when "the first key is asked for"
-    then "vim is the live style and its help names modes" {
+    then "plain is the live style and its help names the arrow keys" {
         let editor = App::new();
-        assert_eq!(editor.style(), Style::Vim);
-        assert!(editor.keys().iter().any(|(keys, _)| keys.contains("i|a|I|A")));
+        assert_eq!(editor.style(), Style::Plain);
+        assert!(editor.keys().iter().any(|(keys, _)| keys.contains('\u{21e6}')));
     }
 }
 
 gwt! {
-    given "vim's insert mode"
+    given "a plain field under its banner"
     when "a sentence is typed"
-    then "the words land in the shared buffer" {
+    then "the words land on the caret's blank line" {
         let mut editor = App::new();
         for c in "hello world".chars() {
             type_key(&mut editor, c);
         }
         assert!(editor.buffer().text().contains("hello world"));
+        assert!(editor.buffer().text().starts_with(Style::Plain.banner()));
+    }
+}
+
+gwt! {
+    given "a plain field"
+    when "the left arrow is pressed"
+    then "the caret walks back one character" {
+        let mut editor = App::new();
+        for c in "hi".chars() {
+            type_key(&mut editor, c);
+        }
+        let before = editor.buffer().caret();
+        editor.press(Key::new(Code::Left));
+        assert_eq!(editor.buffer().caret(), before - 1);
     }
 }
 
 gwt! {
     given "a draft with words in it"
-    when "F2 switches to emacs"
-    then "the words stay and emacs answers the next key" {
+    when "F2 walks to vim and then to emacs"
+    then "each switch clears the words and draws its own banner" {
         let mut editor = App::new();
+        for c in "typed words".chars() {
+            type_key(&mut editor, c);
+        }
+        editor.toggle_style();
+        assert_eq!(editor.style(), Style::Vim);
+        assert!(editor.buffer().text().starts_with(Style::Vim.banner()));
+        assert!(!editor.buffer().text().contains("typed words"));
         editor.toggle_style();
         assert_eq!(editor.style(), Style::Emacs);
-        assert!(editor.buffer().text().contains("editor is a set of keys"));
-        let before = editor.buffer().caret();
-        editor.press(Key::new(Code::Left));
-        assert_eq!(editor.buffer().caret(), before.saturating_sub(1));
+        assert!(editor.buffer().text().starts_with(Style::Emacs.banner()));
     }
 }
 
 gwt! {
-    given "a vim search with letters typed"
-    when "the status line is drawn"
-    then "the query and its prompt are named" {
+    given "emacs is live"
+    when "F2 walks back to plain"
+    then "the cycle closes and the plain banner returns" {
         let mut editor = App::new();
+        editor.toggle_style();
+        editor.toggle_style();
+        editor.toggle_style();
+        assert_eq!(editor.style(), Style::Plain);
+        assert!(editor.buffer().text().starts_with(Style::Plain.banner()));
+    }
+}
+
+gwt! {
+    given "a style has just been switched"
+    when "the caret's row is found"
+    then "it sits on the blank line directly under the banner" {
+        let mut editor = App::new();
+        editor.toggle_style();
+        let logo = Style::Vim.banner();
+        let blank = logo.chars().count() + 1;
+        assert_eq!(editor.buffer().caret(), blank);
+        let text = editor.buffer().text();
+        let chars: Vec<char> = text.chars().collect();
+        assert_eq!(chars[blank], '\n');
+        assert_eq!(chars[blank - 1], '\n');
+    }
+}
+
+gwt! {
+    given "vim is live"
+    when "Escape and a search are typed"
+    then "the status line names the query and its prompt" {
+        let mut editor = App::new();
+        editor.toggle_style();
         editor.press(Key::escape());
         type_key(&mut editor, '/');
         for c in "shape".chars() {
@@ -82,8 +131,14 @@ gwt! {
     given "a function key"
     when "F1 and F2 are decoded"
     then "they ask for help and for a style change" {
-        assert_eq!(decode(KeyEvent::new(KeyCode::F(1), KeyModifiers::NONE)), Some(Action::Help));
-        assert_eq!(decode(KeyEvent::new(KeyCode::F(2), KeyModifiers::NONE)), Some(Action::Style));
+        assert_eq!(
+            decode(KeyEvent::new(KeyCode::F(1), KeyModifiers::NONE)),
+            Some(Action::Help)
+        );
+        assert_eq!(
+            decode(KeyEvent::new(KeyCode::F(2), KeyModifiers::NONE)),
+            Some(Action::Style)
+        );
     }
 }
 
@@ -118,7 +173,28 @@ gwt! {
         let spans = &lines[0].spans;
         assert_eq!(spans.len(), 3);
         assert_eq!(spans[1].content, "b");
-        assert!(spans[1].style.add_modifier.contains(ratatui::style::Modifier::REVERSED));
+        assert!(spans[1]
+            .style
+            .add_modifier
+            .contains(ratatui::style::Modifier::REVERSED));
+    }
+}
+
+gwt! {
+    given "a caret on an empty line under a banner"
+    when "the buffer is drawn as lines"
+    then "a reversed space marks the line and the banner is untouched" {
+        let editor = App::new();
+        let lines = view::lines(editor.buffer());
+        let logo_lines = Style::Plain.banner().lines().count();
+        assert_eq!(lines.len() > logo_lines + 1, true);
+        let blank = &lines[logo_lines];
+        assert_eq!(blank.spans.len(), 1);
+        assert_eq!(blank.spans[0].content, " ");
+        assert!(blank.spans[0]
+            .style
+            .add_modifier
+            .contains(ratatui::style::Modifier::REVERSED));
     }
 }
 
