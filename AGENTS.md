@@ -1,8 +1,9 @@
 # Instructions for pi
 
-This repository holds one crate of the family PEARL is written from, kept
-here so it can be used, versioned and released on its own. It is not the
-product: there is no queue, no renderer and no runner here.
+This repository holds the playground for the editor crates of the PEARL
+family: a terminal that lets a person try pearl-vim and pearl-emacs keys in
+one shared draft. It is not an editor: the keys and the buffer belong to the
+libraries, and this crate only owns the screen and the host keys.
 
 ## What a change owes
 

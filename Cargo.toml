@@ -14,10 +14,9 @@ authors = ["OverbearingPearl"]
 pearl-text = { git = "https://github.com/OverbearingPearl/pearl-text.git", version = "0.1.0" }
 pearl-vim = { git = "https://github.com/OverbearingPearl/pearl-vim.git", version = "0.1.0" }
 pearl-emacs = { git = "https://github.com/OverbearingPearl/pearl-emacs.git", version = "0.1.0" }
+pearl-gwt = { git = "https://github.com/OverbearingPearl/pearl-gwt.git", version = "0.1.0" }
 crossterm = "0.29"
 ratatui = "0.30"
-unicode-width = "0.2"
-rstest = "0.26"
 
 [profile.release]
 lto = "thin"

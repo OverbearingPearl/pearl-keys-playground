@@ -23,4 +23,4 @@ crossterm.workspace = true
 ratatui.workspace = true
 
 [dev-dependencies]
-rstest.workspace = true
+pearl-gwt.workspace = true
