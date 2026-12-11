@@ -7,7 +7,7 @@
 //! knows about ratatui; it returns spans a screen can use however it likes.
 
 use pearl_text::Buffer;
-use ratatui::style::{Modifier, Style};
+use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 
 /// How one character is drawn: as text, as the caret, or as part of a mark.
@@ -70,4 +70,27 @@ pub fn lines(buffer: &Buffer) -> Vec<Line<'static>> {
     }
 
     rows.into_iter().map(Line::from).collect()
+}
+
+/// Draw the buffer with the terminal's advice just below the caret.
+///
+/// The advice is overlay text, not part of the draft: a person can type on
+/// the blank line under the banner without editing the explanation, and a
+/// style switch replaces both together.
+pub fn lines_with_advice(
+    buffer: &Buffer,
+    banner_rows: usize,
+    advice: &[String],
+) -> Vec<Line<'static>> {
+    let mut rows = lines(buffer);
+    let at = (banner_rows + 1).min(rows.len());
+    for (index, text) in advice.iter().enumerate() {
+        let content = if index == 0 {
+            Span::styled(text.clone(), Style::default().fg(Color::DarkGray))
+        } else {
+            Span::raw(text.clone())
+        };
+        rows.insert(at + index, Line::from(content));
+    }
+    rows
 }

@@ -7,7 +7,9 @@
 
 # The Rust floor belongs to the suite, not to this file: a crate that declares
 # an older rust-version than the suite runs on fails the check rather than
-# lowering the floor.
+# lowering the floor. ratatui 0.30 and darling 0.24 need 1.88, so the promise
+# here is raised to match what the lockfile actually builds.
+msrv = "1.88"
 
 # Where the suite looks for crates, when the layout is not the default.
 # src-dir = "crates"

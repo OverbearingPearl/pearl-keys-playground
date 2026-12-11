@@ -8,8 +8,9 @@
 //! terminal itself is in `main`; everything here can be driven by a story
 //! without one.
 
+use crate::terminal::Terminal;
 use pearl_emacs::Emacs;
-use pearl_text::{Buffer, Command, Key, Outcome};
+use pearl_text::{Buffer, Code, Command, Encoding, Key, Outcome, Unreachable};
 use pearl_vim::{Mode, Vim};
 
 /// The words a person can try a motion or a search on, under the banner.
@@ -89,6 +90,7 @@ pub struct App {
     style: Style,
     help: bool,
     notice: Option<String>,
+    terminal: Terminal,
 }
 
 /// Build the draft for a style: banner, a blank line for the caret, then
@@ -104,8 +106,14 @@ fn fresh(style: Style) -> (Buffer, String) {
 }
 
 impl App {
-    /// A fresh playground: plain first, the simplest shape of all three.
+    /// A fresh playground with no terminal information. Stories use this;
+    /// the binary uses `with_terminal` after its startup probe.
     pub fn new() -> Self {
+        Self::with_terminal(Terminal::unknown())
+    }
+
+    /// A fresh playground for a terminal the host has already identified.
+    pub fn with_terminal(terminal: Terminal) -> Self {
         let (buffer, killed) = fresh(Style::Plain);
         Self {
             buffer,
@@ -115,7 +123,13 @@ impl App {
             style: Style::Plain,
             help: false,
             notice: None,
+            terminal,
         }
+    }
+
+    /// The terminal whose keys this playground has to live with.
+    pub fn terminal(&self) -> &Terminal {
+        &self.terminal
     }
 
     /// The text being edited, for the screen and for stories.
@@ -259,6 +273,65 @@ impl App {
         format!("{} · {editor}{detail}{query}", self.style.name())
     }
 
+    /// How many drawn rows the banner takes. The view uses this to put the
+    /// terminal's advice directly below the caret, without editing the draft.
+    pub fn banner_rows(&self) -> usize {
+        self.style.banner().lines().count()
+    }
+
+    /// What this terminal cannot send to the live style, and why.
+    ///
+    /// The first row names the terminal and its encoding; the rest are short
+    /// lines for the screen. A terminal that can send everything says so:
+    /// silence would look like a bug rather than a clean result.
+    pub fn advice(&self) -> Vec<String> {
+        let mut rows = vec![format!(
+            " {} · {} keys",
+            self.terminal.name(),
+            match self.terminal.encoding() {
+                Encoding::Plain => "plain",
+                Encoding::Enhanced => "enhanced",
+            }
+        )];
+        match self.terminal.encoding() {
+            Encoding::Enhanced => rows.push(String::from(" every style key reaches the editor")),
+            Encoding::Plain => {
+                for lost in self.unreachable() {
+                    // Raw mode clears IXON, so XOFF and XON never fire here.
+                    // Repeating the library's warning would be a lie.
+                    if lost.why.contains("XOFF") || lost.why.contains("XON") {
+                        continue;
+                    }
+                    rows.push(format!("  {} — {}", key_name(lost.key), lost.why));
+                }
+                if self.style == Style::Emacs {
+                    rows.push(String::from(
+                        "  C-s / C-r — available: raw mode turns off XON/XOFF",
+                    ));
+                    if self.terminal.name() == "Terminal.app" {
+                        rows.push(String::from(
+                            "  M-f / M-b / M-d — Option types an accent unless Use Option as Meta key is on",
+                        ));
+                    }
+                }
+                if rows.len() == 1 {
+                    rows.push(String::from(" every style key reaches the editor"));
+                }
+            }
+        }
+        rows
+    }
+
+    /// The bindings the editors say this encoding folds into other keys.
+    fn unreachable(&self) -> Vec<Unreachable> {
+        let encoding = self.terminal.encoding();
+        match self.style {
+            Style::Plain => pearl_text::plain().unreachable(encoding),
+            Style::Vim => pearl_vim::unreachable(encoding),
+            Style::Emacs => pearl_emacs::unreachable(encoding),
+        }
+    }
+
     /// The keys the live style answers, in the order a hand meets them.
     pub fn keys(&self) -> Vec<(&'static str, &'static str)> {
         match self.style {
@@ -273,6 +346,37 @@ impl Default for App {
     fn default() -> Self {
         Self::new()
     }
+}
+
+/// A key written the way a person would say it: `C-s`, `M-f`, `S-⏎`.
+fn key_name(key: Key) -> String {
+    let mut name = String::new();
+    if key.ctrl {
+        name.push_str("C-");
+    }
+    if key.alt {
+        name.push_str("M-");
+    }
+    if key.shift {
+        name.push_str("S-");
+    }
+    match key.code {
+        Code::Char(' ') => name.push_str("Space"),
+        Code::Char(c) => name.push(c),
+        Code::Enter => name.push('\u{23ce}'),
+        Code::Tab => name.push('\u{21e5}'),
+        Code::Escape => name.push('\u{239b}'),
+        Code::Backspace => name.push('\u{232b}'),
+        Code::Delete => name.push_str("Del"),
+        Code::Left => name.push('\u{2190}'),
+        Code::Right => name.push('\u{2192}'),
+        Code::Up => name.push('\u{2191}'),
+        Code::Down => name.push('\u{2193}'),
+        Code::Home => name.push_str("Home"),
+        Code::End => name.push_str("End"),
+        _ => name.push_str("key"),
+    }
+    name
 }
 
 /// What a host-owned command would have done. The playground does not carry

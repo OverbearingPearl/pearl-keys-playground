@@ -3,23 +3,27 @@
 //!
 //! The editors own the keys, `pearl-text` owns the buffer, and this file owns
 //! the screen and the few keys no editor can have: F1 for help, F2 to switch
-//! styles, F3 to reset the draft and Ctrl-Q to leave. A keyboard protocol
-//! that can tell `C-s` from a flow-control byte is asked for at startup; a
-//! terminal that cannot still gets every other key.
+//! styles, F3 to reset the draft and Ctrl-Q to leave. The terminal is probed
+//! before the event loop starts, and the answer decides both the key
+//! encoding and the advice printed under each banner.
 
 use std::io::{self, stdout};
 use std::time::Duration;
 
-use crossterm::event::{self, Event, KeyboardEnhancementFlags, PushKeyboardEnhancementFlags};
+use crossterm::event::{
+    self, Event, KeyboardEnhancementFlags, PopKeyboardEnhancementFlags,
+    PushKeyboardEnhancementFlags,
+};
 use crossterm::execute;
 use crossterm::terminal::{
     EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode,
-    supports_keyboard_enhancement,
 };
 use keys::Action;
 use pearl_keys_playground::app::App;
 use pearl_keys_playground::keys;
+use pearl_keys_playground::terminal;
 use pearl_keys_playground::view;
+use pearl_text::Encoding;
 use ratatui::Terminal;
 use ratatui::backend::CrosstermBackend;
 use ratatui::layout::{Constraint, Layout, Rect};
@@ -31,33 +35,32 @@ fn main() -> io::Result<()> {
     enable_raw_mode()?;
     let mut out = stdout();
     execute!(out, EnterAlternateScreen)?;
-    // Search in emacs is C-s and C-r; a plain terminal spends those on flow
-    // control before an editor sees them. Ask for the enhanced keyboard and
-    // carry on with the plain one if the terminal says no.
-    let enhanced = supports_keyboard_enhancement().unwrap_or(false);
+    // Probe before the first event poll: crossterm's reader thread would
+    // otherwise eat the replies. The result decides both the key encoding
+    // and the advice printed under each banner.
+    let info = terminal::probe();
+    let enhanced = info.encoding() == Encoding::Enhanced;
     if enhanced {
         execute!(
             out,
             PushKeyboardEnhancementFlags(
                 KeyboardEnhancementFlags::DISAMBIGUATE_ESCAPE_CODES
                     | KeyboardEnhancementFlags::REPORT_EVENT_TYPES
+                    | KeyboardEnhancementFlags::REPORT_ALTERNATE_KEYS
             )
         )?;
     }
-    let mut terminal = Terminal::new(CrosstermBackend::new(out))?;
-    let mut editor = App::new();
+    let mut screen = Terminal::new(CrosstermBackend::new(out))?;
+    let mut editor = App::with_terminal(info);
 
-    let result = run(&mut terminal, &mut editor);
+    let result = run(&mut screen, &mut editor);
 
     disable_raw_mode()?;
     if enhanced {
-        execute!(
-            terminal.backend_mut(),
-            crossterm::event::PopKeyboardEnhancementFlags
-        )?;
+        execute!(screen.backend_mut(), PopKeyboardEnhancementFlags)?;
     }
-    execute!(terminal.backend_mut(), LeaveAlternateScreen)?;
-    terminal.show_cursor()?;
+    execute!(screen.backend_mut(), LeaveAlternateScreen)?;
+    screen.show_cursor()?;
     result
 }
 
@@ -113,9 +116,13 @@ fn draw(area: Rect, frame: &mut ratatui::Frame, editor: &App) {
     frame.render_widget(Paragraph::new(header), top);
 
     let title = format!(" {style} ");
-    let draft = Paragraph::new(view::lines(editor.buffer()))
-        .wrap(Wrap { trim: false })
-        .block(Block::default().borders(Borders::ALL).title(title));
+    let draft = Paragraph::new(view::lines_with_advice(
+        editor.buffer(),
+        editor.banner_rows(),
+        &editor.advice(),
+    ))
+    .wrap(Wrap { trim: false })
+    .block(Block::default().borders(Borders::ALL).title(title));
     frame.render_widget(draft, middle);
 
     let notice = editor.notice().map(String::from).unwrap_or_default();

@@ -20,6 +20,12 @@ banner back.
 The three banners are deliberately different. If switching only changed the
 status line, the difference between the editors would be something you had
 to read; a new logo on a cleared screen makes the change something you see.
+Plain spells its own name, vim folds a `V` out of nested chevrons, and emacs
+spells its name wider. The caret starts on a fresh blank line below the logo.
+
+Under the caret each style prints what this terminal cannot deliver and why.
+The advice is overlay text, not part of the draft: typing on the caret's
+line never edits the explanation.
 
 | Key | Meaning |
 | --- | --- |
@@ -49,12 +55,20 @@ repositories.
 
 ## Keyboard support
 
-Emacs binds incremental search to `C-s` and `C-r`; a plain terminal spends
-those on flow control before an editor sees them. At startup the playground
-asks for the keyboard protocol that tells them apart. Terminals that answer
-yes (kitty, WezTerm, recent foot and others) get a working search; on the
-rest every key except `C-s`/`C-r` still works, and `unreachable()` in each
-editor names the gap.
+At startup the playground sends three short queries to the tty: XTVERSION for
+the terminal's name, the kitty keyboard flags for its key encoding, and a
+device-attribute query as a fence. It reads the answers before starting
+crossterm's event thread, so a terminal that stays silent costs 600 ms and
+nothing else. `TERM_PROGRAM` is the fallback for the name.
+
+A terminal that answers the keyboard query gets the kitty protocol, including
+alternate-key reports; Ghostty, kitty and WezTerm land here. macOS
+Terminal.app does not answer, so the plain encoding is used. Raw mode clears
+`IXON`, which means `C-s` and `C-r` still reach emacs there -- the old claim
+that XOFF eats them was wrong. What actually fails on Terminal.app is
+`M-f`/`M-b`/`M-d`: Option types an accent unless *Use Option as Meta key* is
+on. Emacs also loses `C-Space` to NUL on the plain encoding. The line under
+each banner says exactly which of these apply to the live style.
 
 ## Building
 
