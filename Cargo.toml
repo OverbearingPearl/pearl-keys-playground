@@ -1,0 +1,25 @@
+[workspace]
+resolver = "2"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+license = "MIT"
+repository = "https://github.com/OverbearingPearl/pearl-keys-playground"
+authors = ["OverbearingPearl"]
+
+[workspace.dependencies]
+pearl-text = { git = "https://github.com/OverbearingPearl/pearl-text.git", version = "0.1.0" }
+pearl-vim = { git = "https://github.com/OverbearingPearl/pearl-vim.git", version = "0.1.0" }
+pearl-emacs = { git = "https://github.com/OverbearingPearl/pearl-emacs.git", version = "0.1.0" }
+crossterm = "0.29"
+ratatui = "0.30"
+unicode-width = "0.2"
+rstest = "0.26"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true

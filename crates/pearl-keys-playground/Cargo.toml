@@ -1,0 +1,26 @@
+[package]
+name = "pearl-keys-playground"
+description = "Try pearl's vim and emacs keys in a live terminal"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+readme = "README.md"
+keywords = ["vim", "emacs", "editor", "playground", "keybindings"]
+categories = ["command-line-utilities"]
+
+[[bin]]
+name = "pearl-keys"
+path = "src/main.rs"
+
+[dependencies]
+pearl-text.workspace = true
+pearl-vim.workspace = true
+pearl-emacs.workspace = true
+crossterm.workspace = true
+ratatui.workspace = true
+
+[dev-dependencies]
+rstest.workspace = true
