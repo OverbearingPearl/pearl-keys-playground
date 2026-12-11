@@ -5,7 +5,7 @@
 //! The host keeps four keys for itself -- quit, help, style and reset -- so
 //! they never reach an editor. Everything else goes to the live style.
 
-use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use pearl_text::{Code, Key};
 
 /// A key the host answers before an editor sees it, or one for an editor.
@@ -26,6 +26,13 @@ pub enum Action {
 /// Translate one terminal event. Super, Hyper and Meta chords belong to the
 /// window manager, not to a sentence, so they are dropped here.
 pub fn decode(event: KeyEvent) -> Option<Action> {
+    // With REPORT_EVENT_TYPES on, one tap produces a Press and a Release.
+    // Counting both would type every character twice. Repeat is a held key
+    // and must still reach the editor; Release never changes the draft.
+    if event.kind == KeyEventKind::Release {
+        return None;
+    }
+
     if event
         .modifiers
         .intersects(KeyModifiers::SUPER | KeyModifiers::HYPER | KeyModifiers::META)

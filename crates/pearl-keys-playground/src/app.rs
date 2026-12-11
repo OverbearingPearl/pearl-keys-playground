@@ -21,26 +21,26 @@ In emacs, C-f and M-f walk, C-k takes the rest of a line.
 Try /shape then n, or C-s shape in emacs.
 ";
 
-/// A plain field: a small caret in a line of text. No modes, no verbs.
-const PLAIN_BANNER: &str = r#" ____  _   __  ___  _   _
-|  _ \| | / / |_ _|| | / /
-| |_) | |/ /   | | | |/ /
-|  __/|   <    | | |   <
-|_|   |_|\_\  |___||_|\_\"#;
+/// A plain field, spelled out: P / L / A / I / N. Five rows, plain ASCII.
+const PLAIN_BANNER: &str = r#"PPPP  L       A   III N   N
+P   P L      A A   I  NN  N
+PPPP  L     AAAAA  I  N N N
+P     L     A   A  I  N  NN
+P     LLLLL A   A III N   N"#;
 
-/// Vim: the letters fold into a V, the way operators take a motion.
-const VIM_BANNER: &str = r#" __     __   __
- \ \   / /  / /
-  \ \ / /  / /
-   \ V /  / /
-    \_/  /_/"#;
+/// Vim, spelled out: V / I / M. Same five rows as the others.
+const VIM_BANNER: &str = r#"V   V III M   M
+V   V  I  MM MM
+V   V  I  M M M
+ V V   I  M   M
+  V   III M   M"#;
 
-/// Emacs: a wider hand, with the chords a plain terminal cannot carry.
-const EMACS_BANNER: &str = r#" _____ __  __  ___  ____  ___
-| ____|  \/  |/ _ \|  _ \|_ _|
-|  _| | |\/| | | | | |_) || |
-| |___| |  | | |_| |  _ < | |
-|_____|_|  |_|\___/|_| \_\___|"#;
+/// Emacs, spelled out: E / M / A / C / S. Wider, like its chords.
+const EMACS_BANNER: &str = r#"EEEEE M   M   A    CCC   SSSS
+E     MM MM  A A  C   C S
+EEEE  M M M AAAAA C      SSS
+E     M   M A   A C   C     S
+EEEEE M   M A   A  CCC  SSSS"#;
 
 /// Which editor answers the keys. F2 walks the three in this order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

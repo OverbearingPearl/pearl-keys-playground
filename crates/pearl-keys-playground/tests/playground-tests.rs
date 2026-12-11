@@ -5,7 +5,7 @@
 //! clears the draft and puts a new banner under the caret, that host keys
 //! stay out of the draft, and that the screen can see the caret and a query.
 
-use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use pearl_gwt::gwt;
 use pearl_keys_playground::app::{App, Style};
 use pearl_keys_playground::keys::{Action, decode};
@@ -160,6 +160,23 @@ gwt! {
     then "no editor receives it" {
         let event = KeyEvent::new(KeyCode::Char('c'), KeyModifiers::SUPER);
         assert_eq!(decode(event), None);
+    }
+}
+
+gwt! {
+    given "a terminal that reports press and release separately"
+    when "one tap sends a press, a repeat and a release"
+    then "only the press and repeat change the draft" {
+        let mut press = KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE);
+        press.kind = KeyEventKind::Press;
+        let mut repeat = KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE);
+        repeat.kind = KeyEventKind::Repeat;
+        let mut release = KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE);
+        release.kind = KeyEventKind::Release;
+
+        assert_eq!(decode(press), Some(Action::Edit(Key::ch('x'))));
+        assert_eq!(decode(repeat), Some(Action::Edit(Key::ch('x'))));
+        assert_eq!(decode(release), None);
     }
 }
 
