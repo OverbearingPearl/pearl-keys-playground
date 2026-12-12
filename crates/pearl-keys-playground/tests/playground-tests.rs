@@ -580,3 +580,105 @@ gwt! {
         assert_eq!(buf[(2, help_bottom + 1)].symbol(), "─");
     }
 }
+
+gwt! {
+    given "a caret shape"
+    when "the terminal is asked for its cursor"
+    then "it names the matching shape" {
+        use crossterm::cursor::SetCursorStyle;
+        assert_eq!(
+            view::cursor_style(pearl_vim::CursorShape::Block),
+            SetCursorStyle::SteadyBlock
+        );
+        assert_eq!(
+            view::cursor_style(pearl_vim::CursorShape::Bar),
+            SetCursorStyle::SteadyBar
+        );
+        assert_eq!(
+            view::cursor_style(pearl_vim::CursorShape::Underline),
+            SetCursorStyle::SteadyUnderScore
+        );
+    }
+}
+
+gwt! {
+    given "vim normal mode"
+    when "the caret shape is read"
+    then "it is a block" {
+        let mut editor = App::new();
+        editor.toggle_style();
+        editor.press(Key::escape());
+        assert_eq!(editor.style(), Style::Vim);
+        assert_eq!(editor.caret_shape(), pearl_vim::CursorShape::Block);
+    }
+}
+
+gwt! {
+    given "vim insert mode"
+    when "the caret shape is read"
+    then "it is a bar" {
+        let mut editor = App::new();
+        editor.toggle_style();
+        assert_eq!(editor.caret_shape(), pearl_vim::CursorShape::Bar);
+    }
+}
+
+gwt! {
+    given "a plain field and an emacs draft"
+    when "the caret shape is read"
+    then "both keep the bar of a text field" {
+        let editor = App::new();
+        assert_eq!(editor.caret_shape(), pearl_vim::CursorShape::Bar);
+        let mut editor = App::new();
+        editor.toggle_style();
+        editor.toggle_style();
+        assert_eq!(editor.style(), Style::Emacs);
+        assert_eq!(editor.caret_shape(), pearl_vim::CursorShape::Bar);
+    }
+}
+
+gwt! {
+    given "a draft drawn with a caret"
+    when "the frame is rendered"
+    then "the terminal cursor stands where the caret was and the cell is not reversed twice" {
+        use ratatui::backend::TestBackend;
+        use ratatui::style::Modifier;
+        use ratatui::Terminal;
+
+        let editor = App::new();
+        let backend = TestBackend::new(60, 24);
+        let mut screen = Terminal::new(backend).unwrap();
+        screen.draw(|f| view::draw(f.area(), f, &editor)).unwrap();
+        let at = screen.backend().cursor_position();
+        let cell = screen.backend().buffer()[(at.x, at.y)].clone();
+        assert!(
+            !cell.style().add_modifier.contains(Modifier::REVERSED),
+            "the caret cell is still painted as a fake cursor"
+        );
+        assert!(cell.symbol() != "", "no cell under the real cursor");
+        // The caret begins on the empty row under the banner, inside the box.
+        assert!(at.x > 0 && at.y > 0, "cursor left at the origin: {at:?}");
+    }
+}
+
+gwt! {
+    given "a help page over the draft"
+    when "the frame is rendered"
+    then "no caret cell is left reversed for a cursor to stand on" {
+        use ratatui::backend::TestBackend;
+        use ratatui::style::Modifier;
+        use ratatui::Terminal;
+
+        let mut editor = App::new();
+        editor.toggle_help();
+        let backend = TestBackend::new(100, 24);
+        let mut screen = Terminal::new(backend).unwrap();
+        screen.draw(|f| view::draw(f.area(), f, &editor)).unwrap();
+        let buf = screen.backend().buffer();
+        let reversed = (0..buf.area.width)
+            .flat_map(|x| (0..buf.area.height).map(move |y| (x, y)))
+            .filter(|(x, y)| buf[(*x, *y)].style().add_modifier.contains(Modifier::REVERSED))
+            .count();
+        assert_eq!(reversed, 0, "the help page left a caret behind");
+    }
+}

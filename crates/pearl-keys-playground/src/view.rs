@@ -7,7 +7,9 @@
 //! knows about ratatui; it returns spans a screen can use however it likes.
 
 use crate::app::{App, Style as EditorStyle};
+use crossterm::cursor::SetCursorStyle;
 use pearl_text::Buffer;
+use pearl_vim::CursorShape;
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::{Color, Modifier, Style, Style as UiStyle};
@@ -74,6 +76,18 @@ pub fn lines(buffer: &Buffer) -> Vec<Line<'static>> {
     }
 
     rows.into_iter().map(Line::from).collect()
+}
+
+/// The terminal's own cursor shape for a caret. The editor names the shape,
+/// this only says what to ask the terminal for. Pure so a story can name it
+/// without a terminal. A terminal that cannot draw a shape keeps its own.
+pub fn cursor_style(shape: CursorShape) -> SetCursorStyle {
+    match shape {
+        CursorShape::Block => SetCursorStyle::SteadyBlock,
+        CursorShape::Bar => SetCursorStyle::SteadyBar,
+        CursorShape::Underline => SetCursorStyle::SteadyUnderScore,
+        _ => SetCursorStyle::DefaultUserShape,
+    }
 }
 
 /// One quiet colour per style, used on the banner only.
@@ -179,6 +193,42 @@ pub fn draw(area: Rect, frame: &mut Frame, editor: &App) {
 
     if editor.help() {
         draw_help(area, frame, editor);
+    } else {
+        // The reversed cell is a stand-in for a caret drawn on a screen the
+        // terminal does not know about. Hand that cell to the terminal as a
+        // real cursor instead: unmark it so it is not painted twice, and
+        // leave the shape to `cursor_style`. The help page covers the draft,
+        // so no cursor is placed while it is up.
+        place_caret(frame, middle);
+    }
+}
+
+/// Find the caret the draft drew -- the one reversed cell inside its box --
+/// and hand it to the terminal as a real cursor. Paragraph wraps long rows,
+/// so the caret's screen cell cannot be counted from its character index
+/// alone; the drawn frame is the honest answer. The cell is unmarked so the
+/// shape is painted once, by the terminal, rather than twice.
+fn place_caret(frame: &mut Frame, area: Rect) {
+    let mut found = None;
+    for y in area.y..area.bottom() {
+        for x in area.x..area.right() {
+            if frame.buffer_mut()[(x, y)]
+                .style()
+                .add_modifier
+                .contains(Modifier::REVERSED)
+            {
+                found = Some(ratatui::layout::Position::new(x, y));
+                break;
+            }
+        }
+        if found.is_some() {
+            break;
+        }
+    }
+    if let Some(at) = found {
+        let style = frame.buffer_mut()[(at.x, at.y)].style();
+        frame.buffer_mut()[(at.x, at.y)].set_style(style.remove_modifier(Modifier::REVERSED));
+        frame.set_cursor_position(at);
     }
 }
 

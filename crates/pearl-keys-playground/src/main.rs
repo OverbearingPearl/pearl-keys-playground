@@ -10,6 +10,7 @@
 use std::io::{self, stdout};
 use std::time::Duration;
 
+use crossterm::cursor::SetCursorStyle;
 use crossterm::event::{
     self, Event, KeyboardEnhancementFlags, PopKeyboardEnhancementFlags,
     PushKeyboardEnhancementFlags,
@@ -55,7 +56,11 @@ fn main() -> io::Result<()> {
     if enhanced {
         execute!(screen.backend_mut(), PopKeyboardEnhancementFlags)?;
     }
-    execute!(screen.backend_mut(), LeaveAlternateScreen)?;
+    execute!(
+        screen.backend_mut(),
+        SetCursorStyle::DefaultUserShape,
+        LeaveAlternateScreen
+    )?;
     screen.show_cursor()?;
     result
 }
@@ -64,6 +69,19 @@ fn main() -> io::Result<()> {
 fn run(terminal: &mut Terminal<CrosstermBackend<io::Stdout>>, editor: &mut App) -> io::Result<()> {
     loop {
         terminal.draw(|frame| view::draw(frame.area(), frame, editor))?;
+        // The frame placed a real cursor on the caret and left the fake
+        // reversed cell unpainted. Ask the terminal for the shape the live
+        // editor named; a hand in Normal sees a block, one writing sees a
+        // bar. The help page places no cursor, so none is shown there.
+        if editor.help() {
+            terminal.hide_cursor()?;
+        } else {
+            terminal.show_cursor()?;
+            execute!(
+                terminal.backend_mut(),
+                view::cursor_style(editor.caret_shape())
+            )?;
+        }
         if !event::poll(Duration::from_millis(50))? {
             continue;
         }

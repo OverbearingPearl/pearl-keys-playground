@@ -11,7 +11,7 @@
 use crate::terminal::Terminal;
 use pearl_emacs::Emacs;
 use pearl_text::{Buffer, Code, Command, Encoding, Key, Outcome};
-use pearl_vim::{Mode, Vim};
+use pearl_vim::{CursorShape, Mode, Vim};
 
 /// Words to try under the plain banner. Plain answers only the keys every
 /// terminal sends: `w` and `b` here would just type letters, not move.
@@ -185,6 +185,16 @@ impl App {
     /// Whether the key list is showing.
     pub fn help(&self) -> bool {
         self.help
+    }
+
+    /// The shape the terminal's caret wears. Vim names one for each of its
+    /// modes; plain and emacs write all the time and keep a bar. A host
+    /// that draws no real cursor never asks.
+    pub fn caret_shape(&self) -> CursorShape {
+        match self.style {
+            Style::Vim => self.vim.cursor_shape(),
+            Style::Plain | Style::Emacs => CursorShape::Bar,
+        }
     }
 
     /// The last thing the host did, shown under the draft.
