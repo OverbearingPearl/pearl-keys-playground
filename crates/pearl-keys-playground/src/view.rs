@@ -6,6 +6,7 @@
 //! at line breaks, and styles the caret and the selected run. Nothing here
 //! knows about ratatui; it returns spans a screen can use however it likes.
 
+use crate::app::Style as EditorStyle;
 use pearl_text::Buffer;
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
@@ -72,17 +73,37 @@ pub fn lines(buffer: &Buffer) -> Vec<Line<'static>> {
     rows.into_iter().map(Line::from).collect()
 }
 
+/// One quiet colour per style, used on the banner only.
+///
+/// A rainbow logo is noise when a person is trying to feel the keys; a
+/// single tint still tells the three apart at a glance, and reinforces the
+/// switch without pulling the eye off the words being typed.
+pub fn banner_tint(style: EditorStyle) -> Color {
+    match style {
+        EditorStyle::Plain => Color::Gray,
+        EditorStyle::Vim => Color::Green,
+        EditorStyle::Emacs => Color::Cyan,
+    }
+}
+
 /// Draw the buffer with the terminal's advice just below the caret.
 ///
 /// The advice is overlay text, not part of the draft: a person can type on
 /// the blank line under the banner without editing the explanation, and a
-/// style switch replaces both together.
+/// style switch replaces both together. The banner rows take `tint`; the
+/// words and the advice keep their own colours.
 pub fn lines_with_advice(
     buffer: &Buffer,
     banner_rows: usize,
     advice: &[String],
+    tint: Color,
 ) -> Vec<Line<'static>> {
     let mut rows = lines(buffer);
+    for row in rows.iter_mut().take(banner_rows) {
+        for span in row.spans.iter_mut() {
+            span.style = span.style.fg(tint).add_modifier(Modifier::BOLD);
+        }
+    }
     let at = (banner_rows + 1).min(rows.len());
     for (index, text) in advice.iter().enumerate() {
         let content = if index == 0 {

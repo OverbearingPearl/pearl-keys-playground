@@ -120,6 +120,7 @@ fn draw(area: Rect, frame: &mut ratatui::Frame, editor: &App) {
         editor.buffer(),
         editor.banner_rows(),
         &editor.advice(),
+        view::banner_tint(editor.style()),
     ))
     .wrap(Wrap { trim: false })
     .block(Block::default().borders(Borders::ALL).title(title));

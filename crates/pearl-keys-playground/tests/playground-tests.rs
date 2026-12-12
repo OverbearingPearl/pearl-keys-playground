@@ -300,12 +300,41 @@ gwt! {
         let editor = App::new();
         let advice = vec![String::from(" header"), String::from("  a note")];
         let text = editor.buffer().text().to_string();
-        let rows = view::lines_with_advice(editor.buffer(), editor.banner_rows(), &advice);
+        let rows = view::lines_with_advice(
+            editor.buffer(),
+            editor.banner_rows(),
+            &advice,
+            view::banner_tint(editor.style()),
+        );
         let caret_row = editor.banner_rows();
         assert_eq!(rows[caret_row].spans[0].content, " ");
         assert_eq!(rows[caret_row + 1].spans[0].content, " header");
         assert_eq!(rows[caret_row + 2].spans[0].content, "  a note");
         assert_eq!(editor.buffer().text(), text);
+    }
+}
+
+gwt! {
+    given "the three styles"
+    when "their banners are drawn"
+    then "each gets one quiet tint and the typed words stay uncoloured" {
+        use ratatui::style::Color;
+
+        assert_eq!(view::banner_tint(Style::Plain), Color::Gray);
+        assert_eq!(view::banner_tint(Style::Vim), Color::Green);
+        assert_eq!(view::banner_tint(Style::Emacs), Color::Cyan);
+
+        let editor = App::new();
+        let rows = view::lines_with_advice(
+            editor.buffer(),
+            editor.banner_rows(),
+            &[],
+            view::banner_tint(editor.style()),
+        );
+        // The banner rows carry the tint; the draft and caret row do not.
+        assert_eq!(rows[0].spans[0].style.fg, Some(Color::Gray));
+        assert_eq!(rows[editor.banner_rows() - 1].spans[0].style.fg, Some(Color::Gray));
+        assert_eq!(rows[editor.banner_rows() + 1].spans[0].style.fg, None);
     }
 }
 
