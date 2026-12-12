@@ -139,7 +139,7 @@ impl App {
         let (buffer, killed) = fresh(Style::Plain);
         Self {
             buffer,
-            vim: Vim::typing(),
+            vim: Vim::default(),
             emacs: Emacs::new(),
             killed,
             style: Style::Plain,
@@ -224,7 +224,7 @@ impl App {
         let (buffer, killed) = fresh(self.style);
         self.buffer = buffer;
         self.killed = killed;
-        self.vim = Vim::typing();
+        self.vim = Vim::default();
         self.emacs = Emacs::new();
         self.notice = Some(format!("{} keys", self.style.name()));
     }
@@ -240,7 +240,7 @@ impl App {
         let (buffer, killed) = fresh(self.style);
         self.buffer = buffer;
         self.killed = killed;
-        self.vim = Vim::typing();
+        self.vim = Vim::default();
         self.emacs = Emacs::new();
         self.notice = Some(String::from("draft reset"));
     }

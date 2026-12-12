@@ -406,12 +406,16 @@ gwt! {
 
 gwt! {
     given "a fresh playground in each style"
-    when "plain letters are typed without a prefix key"
+    when "letters are typed the way that style begins writing"
     then "all three insert the text and echo it on the caret's new line" {
         for style in [0, 1, 2] {
             let mut editor = App::new();
             for _ in 0..style {
                 editor.toggle_style();
+            }
+            // Vim opens in Normal, where letters move rather than write.
+            if style == 1 {
+                type_key(&mut editor, 'i');
             }
             let caret = editor.buffer().caret();
             for c in "abc".chars() {
@@ -419,7 +423,7 @@ gwt! {
             }
             assert!(
                 editor.buffer().text().contains("abc"),
-                "style {style} did not echo plain typing"
+                "style {style} did not echo typing"
             );
             assert_eq!(editor.buffer().caret(), caret + 3);
         }
@@ -619,6 +623,8 @@ gwt! {
     then "it is a bar" {
         let mut editor = App::new();
         editor.toggle_style();
+        assert_eq!(editor.caret_shape(), pearl_vim::CursorShape::Block);
+        type_key(&mut editor, 'i');
         assert_eq!(editor.caret_shape(), pearl_vim::CursorShape::Bar);
     }
 }
