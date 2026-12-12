@@ -86,3 +86,13 @@ make test     # the gwt stories in crates/*/tests/
 `ci/` is a subtree of `ci-rust`; a change to the suite is made there and
 pulled in with `git subtree pull --prefix=ci ... main --squash`.
 `config/ci.toml` is this repository's own policy.
+
+## In the family
+
+- **Built on:** [pearl-text](https://crates.io/crates/pearl-text),
+  [pearl-vim](https://crates.io/crates/pearl-vim),
+  [pearl-emacs](https://crates.io/crates/pearl-emacs), and
+  [pearl-gwt](https://crates.io/crates/pearl-gwt) for its stories.
+- **Used by:** nobody -- it is the end a person tries first.
+
+See [the family map](https://github.com/OverbearingPearl/pearl-agent#the-family) for the whole set.

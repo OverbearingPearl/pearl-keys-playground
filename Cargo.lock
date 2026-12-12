@@ -639,9 +639,9 @@ checksum = "68354c5c6bd36d73ff3feceb05efa59b6acb7626617f4962be322a825e61f79a"
 
 [[package]]
 name = "mio"
-version = "1.2.5"
+version = "1.2.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "20521a903f02b0a573cd6840e9d0a5a0cc043d361fe924092cd70f8556cc9c4a"
+checksum = "2cdc282e00476816b4c0672d24e3cbf09caf9fef4916d8910fd9ffcefaebdc0b"
 dependencies = [
  "libc",
  "log",
@@ -805,7 +805,7 @@ dependencies = [
 [[package]]
 name = "pearl-gwt"
 version = "0.1.0"
-source = "git+https://github.com/OverbearingPearl/pearl-gwt.git#a88629ef99ab31aba736f172667530ca04b25524"
+source = "git+https://github.com/OverbearingPearl/pearl-gwt.git#7e4ddad6a318784f64f5a26968af9a59ab68bfff"
 dependencies = [
  "pearl-gwt-macros",
 ]
@@ -813,7 +813,7 @@ dependencies = [
 [[package]]
 name = "pearl-gwt-macros"
 version = "0.1.0"
-source = "git+https://github.com/OverbearingPearl/pearl-gwt.git#a88629ef99ab31aba736f172667530ca04b25524"
+source = "git+https://github.com/OverbearingPearl/pearl-gwt.git#7e4ddad6a318784f64f5a26968af9a59ab68bfff"
 dependencies = [
  "proc-macro2",
  "quote",
