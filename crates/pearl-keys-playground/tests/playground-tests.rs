@@ -89,16 +89,14 @@ gwt! {
 gwt! {
     given "a style has just been switched"
     when "the caret's row is found"
-    then "it sits on the blank line directly under the banner" {
+    then "it sits on the new line after that style's sample words" {
         let mut editor = App::new();
         editor.toggle_style();
-        let logo = Style::Vim.banner();
-        let blank = logo.chars().count() + 1;
-        assert_eq!(editor.buffer().caret(), blank);
         let text = editor.buffer().text();
         let chars: Vec<char> = text.chars().collect();
-        assert_eq!(chars[blank], '\n');
-        assert_eq!(chars[blank - 1], '\n');
+        assert_eq!(editor.buffer().caret(), chars.len());
+        assert!(text.ends_with(Style::Vim.sample()));
+        assert_eq!(chars[chars.len() - 1], '\n');
     }
 }
 
@@ -199,14 +197,15 @@ gwt! {
 }
 
 gwt! {
-    given "a caret on an empty line under a banner"
+    given "a caret on the line after the sample"
     when "the buffer is drawn as lines"
-    then "a reversed space marks the line and the banner is untouched" {
+    then "a reversed space marks that line and the banner is untouched" {
         let editor = App::new();
         let lines = view::lines(editor.buffer());
-        let logo_lines = Style::Plain.banner().lines().count();
-        assert_eq!(lines.len() > logo_lines + 1, true);
-        let blank = &lines[logo_lines];
+        let banner = editor.banner_rows();
+        let hints = editor.hint_rows();
+        assert_eq!(lines.len(), banner + hints + 1);
+        let blank = &lines[banner + hints];
         assert_eq!(blank.spans.len(), 1);
         assert_eq!(blank.spans[0].content, " ");
         assert!(blank.spans[0]
@@ -239,6 +238,21 @@ gwt! {
 }
 
 gwt! {
+    given "the three style logos"
+    when "their lines are drawn"
+    then "each is three rows of box-drawn lettering, not loose ASCII" {
+        for style in [Style::Plain, Style::Vim, Style::Emacs] {
+            let logo = style.banner();
+            assert_eq!(logo.lines().count(), 3, "{logo}");
+            assert!(
+                logo.chars().any(|c| ('\u{2500}'..='\u{257f}').contains(&c)),
+                "{logo}"
+            );
+        }
+    }
+}
+
+gwt! {
     given "a silent terminal in macOS Terminal.app"
     when "the environment is used as the fallback"
     then "it is still named but stays on the plain encoding" {
@@ -249,75 +263,120 @@ gwt! {
 }
 
 gwt! {
-    given "Terminal.app with emacs live"
-    when "the advice under the banner is read"
-    then "it names the Option chord and the raw-mode exception" {
-        let mut editor = App::with_terminal(Terminal::new("Terminal.app", Encoding::Plain));
-        editor.toggle_style();
-        editor.toggle_style();
-        assert_eq!(editor.style(), Style::Emacs);
-        let advice = editor.advice().join("\n");
-        assert!(advice.contains("M-f / M-b / M-d"), "{advice}");
-        assert!(advice.contains("Use Option as Meta key"), "{advice}");
-        assert!(advice.contains("C-s / C-r"), "{advice}");
-        assert!(advice.contains("C-Space"), "{advice}");
-    }
-}
-
-gwt! {
-    given "Ghostty with the keyboard protocol answered"
-    when "the style is switched twice"
-    then "every style reports that its keys arrive intact" {
+    given "a terminal that answers"
+    when "the advice is read in every style"
+    then "every style shows the same single marked line of identity" {
         let mut editor = App::with_terminal(Terminal::new("Ghostty", Encoding::Enhanced));
-        assert!(editor.advice().join("\n").contains("every style key"));
-        editor.toggle_style();
-        assert!(editor.advice().join("\n").contains("every style key"));
-        editor.toggle_style();
-        assert!(editor.advice().join("\n").contains("every style key"));
+        let first = editor.advice().join("\n");
+        for _ in 0..3 {
+            assert_eq!(editor.advice().join("\n"), first);
+            editor.toggle_style();
+        }
+        assert_eq!(first, "› Ghostty · enhanced keys");
     }
 }
 
 gwt! {
-    given "a terminal with plain keys"
-    when "F2 walks from plain to vim to emacs"
-    then "the advice changes with the live style" {
-        let mut editor = App::with_terminal(Terminal::new("Terminal.app", Encoding::Plain));
-        let plain = editor.advice().join("\n");
-        editor.toggle_style();
-        let vim = editor.advice().join("\n");
-        editor.toggle_style();
-        let emacs = editor.advice().join("\n");
-        assert!(!plain.contains("C-s / C-r"));
-        assert!(!vim.contains("C-s / C-r"));
-        assert!(emacs.contains("C-s / C-r"));
+    given "a terminal that stays silent"
+    when "its advice is read"
+    then "one marked line names it without style-specific notes" {
+        let editor = App::with_terminal(Terminal::new("Terminal.app", Encoding::Plain));
+        let advice = editor.advice().join("\n");
+        assert_eq!(advice, "› Terminal.app · plain keys");
+        assert!(!advice.contains("M-f"), "{advice}");
+        assert!(!advice.contains("C-Space"), "{advice}");
     }
 }
 
 gwt! {
-    given "advice on the screen"
-    when "the buffer is drawn with it"
-    then "it sits below the caret row and the draft is unchanged" {
-        let editor = App::new();
-        let advice = vec![String::from(" header"), String::from("  a note")];
-        let text = editor.buffer().text().to_string();
-        let rows = view::lines_with_advice(
-            editor.buffer(),
-            editor.banner_rows(),
-            &advice,
-            view::banner_tint(editor.style()),
-        );
-        let caret_row = editor.banner_rows();
-        assert_eq!(rows[caret_row].spans[0].content, " ");
-        assert_eq!(rows[caret_row + 1].spans[0].content, " header");
-        assert_eq!(rows[caret_row + 2].spans[0].content, "  a note");
-        assert_eq!(editor.buffer().text(), text);
+    given "the sample words in each style"
+    when "they are read"
+    then "they name only keys that style really answers" {
+        let plain = Style::Plain.sample();
+        assert!(plain.contains("arrow keys"), "{plain}");
+        assert!(!plain.contains("w and b"), "{plain}");
+        assert!(!plain.contains("C-f"), "{plain}");
+
+        let vim = Style::Vim.sample();
+        assert!(vim.contains("w and b"), "{vim}");
+        assert!(!vim.contains("C-f"), "{vim}");
+
+        let emacs = Style::Emacs.sample();
+        assert!(emacs.contains("C-f"), "{emacs}");
+        assert!(emacs.contains("C-s"), "{emacs}");
+        assert!(!emacs.contains("w and b"), "{emacs}");
+    }
+}
+
+gwt! {
+    given "a fresh draft in each style"
+    when "its words are read"
+    then "they are that style's own sample, not a shared one" {
+        for (step, style) in [Style::Plain, Style::Vim, Style::Emacs]
+            .into_iter()
+            .enumerate()
+        {
+            let mut editor = App::new();
+            for _ in 0..step {
+                editor.toggle_style();
+            }
+            assert!(
+                editor.buffer().text().contains(style.sample()),
+                "style {style:?} did not draw its own sample"
+            );
+        }
+    }
+}
+
+gwt! {
+    given "a fresh screen in each style"
+    when "the whole screen is rendered to a terminal buffer"
+    then "advice shares the status colour outside the box and never moves" {
+        use ratatui::backend::TestBackend;
+        use ratatui::style::Color;
+        use ratatui::Terminal;
+
+        for step in 0..3 {
+            let mut editor = App::new();
+            for _ in 0..step {
+                editor.toggle_style();
+            }
+            let backend = TestBackend::new(60, 24);
+            let mut screen = Terminal::new(backend).unwrap();
+            screen.draw(|f| view::draw(f.area(), f, &editor)).unwrap();
+
+            let advice_y = screen.backend().buffer().area.height - 2;
+            let read = |screen: &Terminal<TestBackend>, y: u16| -> (Color, String) {
+                let buf = screen.backend().buffer();
+                let text = (0..buf.area.width)
+                    .map(|x| buf[(x, y)].symbol().to_string())
+                    .collect();
+                (buf[(0, y)].fg, text)
+            };
+            let (fg, text) = read(&screen, advice_y);
+            assert_eq!(fg, Color::Yellow, "advice row: {text}");
+            assert_eq!(fg, read(&screen, screen.backend().buffer().area.height - 1).0);
+            assert!(text.starts_with("› unknown terminal"), "{text}");
+            // The box border is above the advice, not below it.
+            assert!(read(&screen, advice_y - 1).1.starts_with('└'));
+
+            // Type past the box: the advice stays on its fixed row.
+            for c in "line after line".chars() {
+                editor.press(Key::new(Code::Enter));
+                type_key(&mut editor, c);
+            }
+            screen.draw(|f| view::draw(f.area(), f, &editor)).unwrap();
+            let (fg, text) = read(&screen, advice_y);
+            assert_eq!(fg, Color::Yellow, "advice moved: {text}");
+            assert!(text.starts_with("› unknown terminal"), "{text}");
+        }
     }
 }
 
 gwt! {
     given "the three styles"
-    when "their banners are drawn"
-    then "each gets one quiet tint and the typed words stay uncoloured" {
+    when "their screens are drawn"
+    then "each banner is tinted and every hint row is grey" {
         use ratatui::style::Color;
 
         assert_eq!(view::banner_tint(Style::Plain), Color::Gray);
@@ -325,16 +384,23 @@ gwt! {
         assert_eq!(view::banner_tint(Style::Emacs), Color::Cyan);
 
         let editor = App::new();
-        let rows = view::lines_with_advice(
+        let rows = view::lines_with_hints(
             editor.buffer(),
             editor.banner_rows(),
-            &[],
+            editor.hint_rows(),
             view::banner_tint(editor.style()),
         );
-        // The banner rows carry the tint; the draft and caret row do not.
         assert_eq!(rows[0].spans[0].style.fg, Some(Color::Gray));
         assert_eq!(rows[editor.banner_rows() - 1].spans[0].style.fg, Some(Color::Gray));
-        assert_eq!(rows[editor.banner_rows() + 1].spans[0].style.fg, None);
+        for row in rows
+            .iter()
+            .skip(editor.banner_rows())
+            .take(editor.hint_rows())
+        {
+            assert_eq!(row.spans[0].style.fg, Some(Color::Gray));
+        }
+        // The draft ends at the caret; advice is drawn outside this buffer.
+        assert_eq!(rows.len(), editor.banner_rows() + editor.hint_rows() + 1);
     }
 }
 
@@ -363,18 +429,39 @@ gwt! {
 gwt! {
     given "the caret after a style switch"
     when "the buffer's characters are read"
-    then "the caret sits on the empty line directly under the banner" {
+    then "it sits at the end of that style's sample, ready for the next key" {
         for style in [0, 1, 2] {
             let mut editor = App::new();
             for _ in 0..style {
                 editor.toggle_style();
             }
-            let logo = editor.style().banner();
+            let text = editor.buffer().text();
             let caret = editor.buffer().caret();
-            let chars: Vec<char> = editor.buffer().text().chars().collect();
-            assert_eq!(caret, logo.chars().count() + 1);
-            assert_eq!(chars[caret - 1], '\n');
-            assert_eq!(chars[caret], '\n');
+            assert_eq!(caret, text.chars().count());
+            assert!(text.ends_with(editor.style().sample()));
+        }
+    }
+}
+
+gwt! {
+    given "a playground in each style"
+    when "Enter is pressed on the caret line"
+    then "a line break is inserted and the caret follows it" {
+        for style in [0, 1, 2] {
+            let mut editor = App::new();
+            for _ in 0..style {
+                editor.toggle_style();
+            }
+            let before = editor.buffer().text().to_string();
+            let caret = editor.buffer().caret();
+            let outcome = editor.press(Key::new(Code::Enter));
+            assert_eq!(outcome, Outcome::Handled, "style {style}");
+            assert_eq!(
+                editor.buffer().text().chars().count(),
+                before.chars().count() + 1,
+                "style {style}"
+            );
+            assert_eq!(editor.buffer().caret(), caret + 1, "style {style}");
         }
     }
 }

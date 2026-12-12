@@ -6,10 +6,13 @@
 //! at line breaks, and styles the caret and the selected run. Nothing here
 //! knows about ratatui; it returns spans a screen can use however it likes.
 
-use crate::app::Style as EditorStyle;
+use crate::app::{App, Style as EditorStyle};
 use pearl_text::Buffer;
-use ratatui::style::{Color, Modifier, Style};
+use ratatui::Frame;
+use ratatui::layout::{Constraint, Layout, Rect};
+use ratatui::style::{Color, Modifier, Style, Style as UiStyle};
 use ratatui::text::{Line, Span};
+use ratatui::widgets::{Block, Borders, Clear, Paragraph, Wrap};
 
 /// How one character is drawn: as text, as the caret, or as part of a mark.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -86,16 +89,16 @@ pub fn banner_tint(style: EditorStyle) -> Color {
     }
 }
 
-/// Draw the buffer with the terminal's advice just below the caret.
+/// Draw only the draft: banner, grey hints and the caret row.
 ///
-/// The advice is overlay text, not part of the draft: a person can type on
-/// the blank line under the banner without editing the explanation, and a
-/// style switch replaces both together. The banner rows take `tint`; the
-/// words and the advice keep their own colours.
-pub fn lines_with_advice(
+/// The banner takes `tint`; the hint rows under it are grey, so both read as
+/// guidance rather than words to type on. The terminal's advice is not here:
+/// it belongs outside the editing box, on a row that stays put as the draft
+/// grows. See `draw`.
+pub fn lines_with_hints(
     buffer: &Buffer,
     banner_rows: usize,
-    advice: &[String],
+    hint_rows: usize,
     tint: Color,
 ) -> Vec<Line<'static>> {
     let mut rows = lines(buffer);
@@ -104,14 +107,101 @@ pub fn lines_with_advice(
             span.style = span.style.fg(tint).add_modifier(Modifier::BOLD);
         }
     }
-    let at = (banner_rows + 1).min(rows.len());
-    for (index, text) in advice.iter().enumerate() {
-        let content = if index == 0 {
-            Span::styled(text.clone(), Style::default().fg(Color::DarkGray))
-        } else {
-            Span::raw(text.clone())
-        };
-        rows.insert(at + index, Line::from(content));
+    for row in rows.iter_mut().skip(banner_rows).take(hint_rows) {
+        for span in row.spans.iter_mut() {
+            span.style = span.style.fg(Color::Gray);
+        }
     }
     rows
+}
+
+/// Draw the whole screen: header, the editing box, a fixed advice row and
+/// the status footer. The advice sits below the box, never inside it, so a
+/// long draft pushes the caret around without moving the terminal's note.
+pub fn draw(area: Rect, frame: &mut Frame, editor: &App) {
+    let [top, middle, advice_area, bottom] = Layout::vertical([
+        Constraint::Length(1),
+        Constraint::Min(3),
+        Constraint::Length(1),
+        Constraint::Length(1),
+    ])
+    .areas(area);
+
+    let style = editor.style().name();
+    let header = Line::from(vec![
+        Span::styled(
+            " pearl-keys-playground ",
+            UiStyle::default()
+                .fg(Color::Cyan)
+                .add_modifier(Modifier::BOLD),
+        ),
+        Span::raw(format!(
+            "— {style} · F1 help · F2 style · F3 reset · Ctrl-Q quit"
+        )),
+    ]);
+    frame.render_widget(Paragraph::new(header), top);
+
+    let draft = Paragraph::new(lines_with_hints(
+        editor.buffer(),
+        editor.banner_rows(),
+        editor.hint_rows(),
+        banner_tint(editor.style()),
+    ))
+    .wrap(Wrap { trim: false })
+    .block(
+        Block::default()
+            .borders(Borders::ALL)
+            .title(format!(" {style} ")),
+    );
+    frame.render_widget(draft, middle);
+
+    // The advice is outside the box now: its colour no longer has to
+    // separate it from editable words. Share the status line's colour so
+    // the two bottom rows read as one block of terminal state.
+    let advice: Vec<Line<'static>> = editor
+        .advice()
+        .into_iter()
+        .map(|text| Line::from(Span::styled(text, UiStyle::default().fg(Color::Yellow))))
+        .collect();
+    frame.render_widget(Paragraph::new(advice), advice_area);
+
+    let notice = editor.notice().map(String::from).unwrap_or_default();
+    let footer = Line::from(vec![
+        Span::styled(editor.status(), UiStyle::default().fg(Color::Yellow)),
+        Span::raw(format!("  {notice}")),
+    ]);
+    frame.render_widget(Paragraph::new(footer), bottom);
+
+    if editor.help() {
+        draw_help(area, frame, editor);
+    }
+}
+
+/// Draw the key list over the draft. It is a page, not a prompt: keys still
+/// go to the editor, and F1 closes it again.
+fn draw_help(area: Rect, frame: &mut Frame, editor: &App) {
+    let inner = Rect {
+        x: area.x + 2,
+        y: area.y + 2,
+        width: area.width.saturating_sub(4),
+        height: area.height.saturating_sub(4),
+    };
+    frame.render_widget(Clear, inner);
+    let rows = editor.keys();
+    let lines: Vec<Line<'static>> = rows
+        .into_iter()
+        .map(|(keys, meaning)| {
+            Line::from(vec![
+                Span::styled(format!(" {keys:<24}"), UiStyle::default().fg(Color::Green)),
+                Span::raw(meaning.to_string()),
+            ])
+        })
+        .collect();
+    let page = Paragraph::new(lines).wrap(Wrap { trim: false }).block(
+        Block::default()
+            .borders(Borders::ALL)
+            .title(" keys ")
+            .border_style(UiStyle::default().fg(Color::Cyan)),
+    );
+    frame.render_widget(page, inner);
 }

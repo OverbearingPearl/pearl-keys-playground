@@ -20,12 +20,18 @@ banner back.
 The three banners are deliberately different. If switching only changed the
 status line, the difference between the editors would be something you had
 to read; a new logo on a cleared screen makes the change something you see.
-Plain spells its own name, vim folds a `V` out of nested chevrons, and emacs
-spells its name wider. The caret starts on a fresh blank line below the logo.
+All three are drawn in the same box font, each spelling its own name; emacs
+takes the most room. Below the logo come that style's practice words, then
+the caret on a fresh blank line. The hints and the logo are tinted or grey so
+neither reads as something to type over.
 
-Under the caret each style prints what this terminal cannot deliver and why.
-The advice is overlay text, not part of the draft: typing on the caret's
-line never edits the explanation.
+One advice line sits below the editing box, just above the status line, in
+the same colour as the status: both report the state of this terminal. It
+names the terminal and its key encoding, stays fixed as the draft grows, and
+is the same in all three styles: a terminal's identity does not change when
+the editor does. It is not part of the draft, so nothing typed can edit it.
+Enter breaks the line in every style; where an editor claims Enter for its
+own command, that command wins.
 
 | Key | Meaning |
 | --- | --- |

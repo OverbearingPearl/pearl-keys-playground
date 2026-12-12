@@ -10,37 +10,45 @@
 
 use crate::terminal::Terminal;
 use pearl_emacs::Emacs;
-use pearl_text::{Buffer, Code, Command, Encoding, Key, Outcome, Unreachable};
+use pearl_text::{Buffer, Code, Command, Encoding, Key, Outcome};
 use pearl_vim::{Mode, Vim};
 
-/// The words a person can try a motion or a search on, under the banner.
-pub const SAMPLE: &str = "\
-An editor is a set of keys and the shape of a hand.
-Move with w and b, change with c and d, repeat with a dot.
-In emacs, C-f and M-f walk, C-k takes the rest of a line.
-Try /shape then n, or C-s shape in emacs.
+/// Words to try under the plain banner. Plain answers only the keys every
+/// terminal sends: `w` and `b` here would just type letters, not move.
+const PLAIN_SAMPLE: &str = "\
+Walk with the arrow keys, Home and End go to the line's bounds.
+Backspace and Del erase; C-j breaks the line.
+Type anywhere; Esc hands the words in.
 ";
 
-/// A plain field, spelled out: P / L / A / I / N. Five rows, plain ASCII.
-const PLAIN_BANNER: &str = r#"PPPP  L       A   III N   N
-P   P L      A A   I  NN  N
-PPPP  L     AAAAA  I  N N N
-P     L     A   A  I  N  NN
-P     LLLLL A   A III N   N"#;
+/// Words to try under the vim banner. Every key here is in vim's table.
+const VIM_SAMPLE: &str = "\
+Move with w and b, change with c and d, repeat with a dot.
+Try /shape then n, or x to erase the character under the caret.
+Press i to write, Esc to stop.
+";
 
-/// Vim, spelled out: V / I / M. Same five rows as the others.
-const VIM_BANNER: &str = r#"V   V III M   M
-V   V  I  MM MM
-V   V  I  M M M
- V V   I  M   M
-  V   III M   M"#;
+/// Words to try under the emacs banner. Every chord here is in emacs's map.
+const EMACS_SAMPLE: &str = "\
+C-f and M-f walk, C-a and C-e go to the line's ends.
+C-k takes the rest of a line, C-Space plants a mark.
+Try C-s shape, then n for the next match.
+";
 
-/// Emacs, spelled out: E / M / A / C / S. Wider, like its chords.
-const EMACS_BANNER: &str = r#"EEEEE M   M   A    CCC   SSSS
-E     MM MM  A A  C   C S
-EEEE  M M M AAAAA C      SSS
-E     M   M A   A C   C     S
-EEEEE M   M A   A  CCC  SSSS"#;
+/// Plain, in the box font shared by all three: P / L / A / I / N.
+const PLAIN_BANNER: &str = r#"┏━┓╻  ┏━┓╻┏┓╻
+┣━┛┃  ┣━┫┃┃┗┫
+╹  ┗━╸╹ ╹╹╹ ╹"#;
+
+/// Vim in the same box font: V / I / M.
+const VIM_BANNER: &str = r#"╻ ╻╻┏┳┓
+┃┏┛┃┃┃┃
+┗┛ ╹╹ ╹"#;
+
+/// Emacs, wider in the same box font: E / M / A / C / S.
+const EMACS_BANNER: &str = r#"┏━╸┏┳┓┏━┓┏━╸┏━┓
+┣╸ ┃┃┃┣━┫┃  ┗━┓
+┗━╸╹ ╹╹ ╹┗━╸┗━┛"#;
 
 /// Which editor answers the keys. F2 walks the three in this order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -70,6 +78,17 @@ impl Style {
         }
     }
 
+    /// The words to practise on under this style's banner. They match the
+    /// keys this style answers, so nothing suggests a chord that would fall
+    /// through to plain typing.
+    pub fn sample(self) -> &'static str {
+        match self {
+            Style::Plain => PLAIN_SAMPLE,
+            Style::Vim => VIM_SAMPLE,
+            Style::Emacs => EMACS_SAMPLE,
+        }
+    }
+
     /// The next style in the cycle. Every mode switch clears the draft, so
     /// a person always starts again on the banner's first blank line.
     pub fn next(self) -> Self {
@@ -93,13 +112,13 @@ pub struct App {
     terminal: Terminal,
 }
 
-/// Build the draft for a style: banner, a blank line for the caret, then
-/// the words to practise on. The caret is put on that blank line, directly
-/// under the logo, so the first key a person types goes somewhere visible.
+/// Build the draft for a style: banner, the words to practise on, then a
+/// blank line for the caret. The caret is put after the hints so the first
+/// key a person types goes on a fresh line below what they just read.
 fn fresh(style: Style) -> (Buffer, String) {
     let logo = style.banner();
-    let text = format!("{logo}\n\n{SAMPLE}");
-    let caret = logo.chars().count() + 1;
+    let text = format!("{logo}\n{}", style.sample());
+    let caret = text.chars().count();
     let mut buffer = Buffer::new(text);
     buffer.set_caret(caret);
     (buffer, String::new())
@@ -223,6 +242,13 @@ impl App {
                 self.notice = Some(host_note(command));
             }
             Outcome::Handled => {}
+            // None of the three libraries binds Enter to a line break. The
+            // playground is a text field, so the host picks the key up when
+            // the live editor leaves it alone.
+            Outcome::Ignored if key.code == Code::Enter => {
+                self.buffer.insert("\n");
+                return Outcome::Handled;
+            }
             Outcome::Ignored => {}
             _ => {}
         }
@@ -273,63 +299,30 @@ impl App {
         format!("{} · {editor}{detail}{query}", self.style.name())
     }
 
-    /// How many drawn rows the banner takes. The view uses this to put the
-    /// terminal's advice directly below the caret, without editing the draft.
+    /// How many drawn rows the banner takes.
     pub fn banner_rows(&self) -> usize {
         self.style.banner().lines().count()
     }
 
-    /// What this terminal cannot send to the live style, and why.
+    /// How many drawn rows the practice hints take, between banner and caret.
+    pub fn hint_rows(&self) -> usize {
+        self.style.sample().lines().count()
+    }
+
+    /// One marked line naming the terminal and its key encoding.
     ///
-    /// The first row names the terminal and its encoding; the rest are short
-    /// lines for the screen. A terminal that can send everything says so:
-    /// silence would look like a bug rather than a clean result.
+    /// Every style shows the same line: the identity of the terminal is a
+    /// fact about the screen, not about which editor is answering. A mark
+    /// opens the line so the eye reads it as a note, never as a draft row.
     pub fn advice(&self) -> Vec<String> {
-        let mut rows = vec![format!(
-            " {} · {} keys",
+        vec![format!(
+            "› {} · {} keys",
             self.terminal.name(),
             match self.terminal.encoding() {
                 Encoding::Plain => "plain",
                 Encoding::Enhanced => "enhanced",
             }
-        )];
-        match self.terminal.encoding() {
-            Encoding::Enhanced => rows.push(String::from(" every style key reaches the editor")),
-            Encoding::Plain => {
-                for lost in self.unreachable() {
-                    // Raw mode clears IXON, so XOFF and XON never fire here.
-                    // Repeating the library's warning would be a lie.
-                    if lost.why.contains("XOFF") || lost.why.contains("XON") {
-                        continue;
-                    }
-                    rows.push(format!("  {} — {}", key_name(lost.key), lost.why));
-                }
-                if self.style == Style::Emacs {
-                    rows.push(String::from(
-                        "  C-s / C-r — available: raw mode turns off XON/XOFF",
-                    ));
-                    if self.terminal.name() == "Terminal.app" {
-                        rows.push(String::from(
-                            "  M-f / M-b / M-d — Option types an accent unless Use Option as Meta key is on",
-                        ));
-                    }
-                }
-                if rows.len() == 1 {
-                    rows.push(String::from(" every style key reaches the editor"));
-                }
-            }
-        }
-        rows
-    }
-
-    /// The bindings the editors say this encoding folds into other keys.
-    fn unreachable(&self) -> Vec<Unreachable> {
-        let encoding = self.terminal.encoding();
-        match self.style {
-            Style::Plain => pearl_text::plain().unreachable(encoding),
-            Style::Vim => pearl_vim::unreachable(encoding),
-            Style::Emacs => pearl_emacs::unreachable(encoding),
-        }
+        )]
     }
 
     /// The keys the live style answers, in the order a hand meets them.
@@ -346,37 +339,6 @@ impl Default for App {
     fn default() -> Self {
         Self::new()
     }
-}
-
-/// A key written the way a person would say it: `C-s`, `M-f`, `S-⏎`.
-fn key_name(key: Key) -> String {
-    let mut name = String::new();
-    if key.ctrl {
-        name.push_str("C-");
-    }
-    if key.alt {
-        name.push_str("M-");
-    }
-    if key.shift {
-        name.push_str("S-");
-    }
-    match key.code {
-        Code::Char(' ') => name.push_str("Space"),
-        Code::Char(c) => name.push(c),
-        Code::Enter => name.push('\u{23ce}'),
-        Code::Tab => name.push('\u{21e5}'),
-        Code::Escape => name.push('\u{239b}'),
-        Code::Backspace => name.push('\u{232b}'),
-        Code::Delete => name.push_str("Del"),
-        Code::Left => name.push('\u{2190}'),
-        Code::Right => name.push('\u{2192}'),
-        Code::Up => name.push('\u{2191}'),
-        Code::Down => name.push('\u{2193}'),
-        Code::Home => name.push_str("Home"),
-        Code::End => name.push_str("End"),
-        _ => name.push_str("key"),
-    }
-    name
 }
 
 /// What a host-owned command would have done. The playground does not carry
