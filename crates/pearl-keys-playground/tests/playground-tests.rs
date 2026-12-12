@@ -358,7 +358,7 @@ gwt! {
             assert_eq!(fg, read(&screen, screen.backend().buffer().area.height - 1).0);
             assert!(text.starts_with("› unknown terminal"), "{text}");
             // The box border is above the advice, not below it.
-            assert!(read(&screen, advice_y - 1).1.starts_with('└'));
+            assert!(read(&screen, advice_y - 1).1.starts_with('╰'));
 
             // Type past the box: the advice stays on its fixed row.
             for c in "line after line".chars() {
@@ -491,5 +491,92 @@ gwt! {
         editor.set_draft_width(31);
         editor.press(Key::ch('y'));
         assert_eq!(editor.editor_widths(), (29, 29));
+    }
+}
+
+gwt! {
+    given "the help pages in all three styles"
+    when "F1 is open on a 140 by 40 screen"
+    then "every key row is drawn and the long vim list flows into columns" {
+        use ratatui::backend::TestBackend;
+        use ratatui::style::Color;
+        use ratatui::Terminal;
+        use std::collections::HashMap;
+
+        for step in 0..3 {
+            let mut editor = App::new();
+            for _ in 0..step {
+                editor.toggle_style();
+            }
+            editor.toggle_help();
+            let backend = TestBackend::new(140, 40);
+            let mut screen = Terminal::new(backend).unwrap();
+            screen.draw(|f| view::draw(f.area(), f, &editor)).unwrap();
+            let buf = screen.backend().buffer();
+
+            let green_keys = |needle: &str| -> Vec<(u16, u16)> {
+                let len = needle.chars().count() as u16;
+                let mut found = Vec::new();
+                for y in 0..buf.area.height {
+                    for x in 0..buf.area.width.saturating_sub(len - 1) {
+                        let text: String = (x..x + len)
+                            .map(|cx| buf[(cx, y)].symbol())
+                            .collect();
+                        if text == needle && buf[(x, y)].fg == Color::Green {
+                            found.push((x, y));
+                        }
+                    }
+                }
+                found
+            };
+
+            let mut by_row: HashMap<u16, Vec<u16>> = HashMap::new();
+            for (keys, _) in editor.keys() {
+                let places = green_keys(keys);
+                assert!(!places.is_empty(), "style {step} lost key {keys:?}");
+                for (x, y) in places {
+                    by_row.entry(y).or_default().push(x);
+                }
+            }
+            if step == 1 {
+                assert!(
+                    by_row.values().any(|xs| xs.len() >= 2),
+                    "vim help did not use more than one column"
+                );
+            }
+        }
+    }
+}
+
+gwt! {
+    given "an F1 help page over the draft"
+    when "the screen is rendered on 100 by 24"
+    then "both boxes have rounded corners and the help page leaves the draft borders visible" {
+        use ratatui::backend::TestBackend;
+        use ratatui::Terminal;
+
+        let mut editor = App::new();
+        editor.toggle_style();
+        editor.toggle_help();
+        let backend = TestBackend::new(100, 24);
+        let mut screen = Terminal::new(backend).unwrap();
+        screen.draw(|f| view::draw(f.area(), f, &editor)).unwrap();
+        let buf = screen.backend().buffer();
+
+        assert_eq!(buf[(0, 1)].symbol(), "╭");
+        assert_eq!(buf[(0, 21)].symbol(), "╰");
+        assert_eq!(buf[(2, 2)].symbol(), "╭");
+
+        let advice_y = buf.area.height - 2;
+        let draft_bottom = advice_y - 1;
+        let help_bottom = (3..advice_y)
+            .find(|&y| buf[(2, y)].symbol() == "╰")
+            .expect("the help box has no rounded bottom-left corner");
+        assert_eq!(
+            help_bottom,
+            draft_bottom - 1,
+            "help box does not leave the draft's bottom border visible"
+        );
+        assert_eq!(buf[(2, help_bottom + 1)].symbol(), "─");
     }
 }

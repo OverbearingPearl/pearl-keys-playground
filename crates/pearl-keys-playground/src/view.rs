@@ -12,7 +12,7 @@ use ratatui::Frame;
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::{Color, Modifier, Style, Style as UiStyle};
 use ratatui::text::{Line, Span};
-use ratatui::widgets::{Block, Borders, Clear, Paragraph, Wrap};
+use ratatui::widgets::{Block, BorderType, Borders, Clear, Paragraph, Wrap};
 
 /// How one character is drawn: as text, as the caret, or as part of a mark.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -155,6 +155,7 @@ pub fn draw(area: Rect, frame: &mut Frame, editor: &App) {
     .block(
         Block::default()
             .borders(Borders::ALL)
+            .border_type(BorderType::Rounded)
             .title(format!(" {style} ")),
     );
     frame.render_widget(draft, middle);
@@ -181,31 +182,123 @@ pub fn draw(area: Rect, frame: &mut Frame, editor: &App) {
     }
 }
 
+/// The narrowest a help column may get before splitting stops being useful.
+const HELP_COLUMN_MIN: usize = 22;
+/// One blank cell between help columns.
+const HELP_GUTTER: usize = 1;
+
+/// How many drawn rows a slice of help lines needs at a given column width.
+fn help_height(lines: &[Line<'static>], from: usize, to: usize, width: usize) -> usize {
+    lines[from..to]
+        .iter()
+        .map(|line| line.width().div_ceil(width).max(1))
+        .sum()
+}
+
+/// Choose the fewest columns that fit the page. When no count fits, take the
+/// one that overflows least instead of clipping a fixed single column.
+fn help_columns(lines: &[Line<'static>], inner: Rect) -> usize {
+    if lines.is_empty() || inner.width == 0 {
+        return 1;
+    }
+    let width = inner.width as usize;
+    let height = inner.height as usize;
+    let max_columns =
+        ((width + HELP_GUTTER) / (HELP_COLUMN_MIN + HELP_GUTTER)).clamp(1, lines.len());
+    let mut best = (1usize, usize::MAX);
+
+    for columns in 1..=max_columns {
+        let column_width = (width - (columns - 1) * HELP_GUTTER) / columns;
+        if column_width == 0 {
+            break;
+        }
+        let per_column = lines.len().div_ceil(columns);
+        let tallest = (0..columns)
+            .map(|column| {
+                let start = column * per_column;
+                let end = (start + per_column).min(lines.len());
+                help_height(lines, start, end, column_width)
+            })
+            .max()
+            .unwrap_or(0);
+        if tallest <= height {
+            return columns;
+        }
+        if tallest < best.1 {
+            best = (columns, tallest);
+        }
+    }
+    best.0
+}
+
 /// Draw the key list over the draft. It is a page, not a prompt: keys still
-/// go to the editor, and F1 closes it again.
+/// go to the editor, and F1 closes it again. Long lists flow into columns so
+/// the last key stays visible without a scroll key.
 fn draw_help(area: Rect, frame: &mut Frame, editor: &App) {
-    let inner = Rect {
-        x: area.x + 2,
+    // Clear the whole pane, not just the page, so no banner lettering leaks
+    // through the one-cell margin beside the rounded border.
+    let cleared = Rect {
+        x: area.x + 1,
         y: area.y + 2,
-        width: area.width.saturating_sub(4),
-        height: area.height.saturating_sub(4),
+        width: area.width.saturating_sub(2),
+        height: area.height.saturating_sub(5),
     };
-    frame.render_widget(Clear, inner);
+    frame.render_widget(Clear, cleared);
+
+    // Inset the page from both sides of the draft box so its own top and
+    // bottom borders stay visible around the help panel.
+    let page_area = Rect {
+        x: area.x + 2,
+        y: cleared.y,
+        width: area.width.saturating_sub(4),
+        height: cleared.height,
+    };
+    if page_area.height < 3 || page_area.width < 3 {
+        return;
+    }
+
+    let block = Block::default()
+        .borders(Borders::ALL)
+        .border_type(BorderType::Rounded)
+        .title(" keys ")
+        .border_style(UiStyle::default().fg(Color::Cyan));
+    let inner = block.inner(page_area);
+
     let rows = editor.keys();
+    let key_width = rows
+        .iter()
+        .map(|(keys, _)| keys.chars().count())
+        .max()
+        .unwrap_or(0)
+        .min(12);
     let lines: Vec<Line<'static>> = rows
         .into_iter()
         .map(|(keys, meaning)| {
             Line::from(vec![
-                Span::styled(format!(" {keys:<24}"), UiStyle::default().fg(Color::Green)),
+                Span::styled(
+                    format!(" {keys:<key_width$} "),
+                    UiStyle::default().fg(Color::Green),
+                ),
                 Span::raw(meaning.to_string()),
             ])
         })
         .collect();
-    let page = Paragraph::new(lines).wrap(Wrap { trim: false }).block(
-        Block::default()
-            .borders(Borders::ALL)
-            .title(" keys ")
-            .border_style(UiStyle::default().fg(Color::Cyan)),
-    );
-    frame.render_widget(page, inner);
+
+    let columns = help_columns(&lines, inner);
+    let per_column = lines.len().div_ceil(columns);
+    let mut constraints = Vec::with_capacity(columns * 2);
+    for column in 0..columns {
+        constraints.push(Constraint::Ratio(1, columns as u32));
+        if column + 1 < columns {
+            constraints.push(Constraint::Length(HELP_GUTTER as u16));
+        }
+    }
+    let chunks = Layout::horizontal(constraints).split(inner);
+    for column in 0..columns {
+        let start = column * per_column;
+        let end = (start + per_column).min(lines.len());
+        let page = Paragraph::new(lines[start..end].to_vec()).wrap(Wrap { trim: false });
+        frame.render_widget(page, chunks[column * 2]);
+    }
+    frame.render_widget(block, page_area);
 }
