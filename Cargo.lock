@@ -796,7 +796,7 @@ dependencies = [
 [[package]]
 name = "pearl-emacs"
 version = "0.1.0"
-source = "git+https://github.com/OverbearingPearl/pearl-emacs.git?rev=0368b5ca616ca7c1fdc4558086160db7e7a08597#0368b5ca616ca7c1fdc4558086160db7e7a08597"
+source = "git+https://github.com/OverbearingPearl/pearl-emacs.git?rev=738c277ce6c38d40ea428b20393668df9a80a91a#738c277ce6c38d40ea428b20393668df9a80a91a"
 dependencies = [
  "pearl-text",
  "unicode-width",
@@ -805,7 +805,7 @@ dependencies = [
 [[package]]
 name = "pearl-gwt"
 version = "0.1.0"
-source = "git+https://github.com/OverbearingPearl/pearl-gwt.git#7e4ddad6a318784f64f5a26968af9a59ab68bfff"
+source = "git+https://github.com/OverbearingPearl/pearl-gwt.git#8a634f5f4edecac20024eeb49078c4f0b9742929"
 dependencies = [
  "pearl-gwt-macros",
 ]
@@ -813,7 +813,7 @@ dependencies = [
 [[package]]
 name = "pearl-gwt-macros"
 version = "0.1.0"
-source = "git+https://github.com/OverbearingPearl/pearl-gwt.git#7e4ddad6a318784f64f5a26968af9a59ab68bfff"
+source = "git+https://github.com/OverbearingPearl/pearl-gwt.git#8a634f5f4edecac20024eeb49078c4f0b9742929"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -835,12 +835,12 @@ dependencies = [
 [[package]]
 name = "pearl-text"
 version = "0.1.0"
-source = "git+https://github.com/OverbearingPearl/pearl-text.git#f1168fdbd54d41e5bc317c00c512a21203af9c10"
+source = "git+https://github.com/OverbearingPearl/pearl-text.git#f427230b1114c031a755be92fd7d60a43123bcb3"
 
 [[package]]
 name = "pearl-vim"
 version = "0.1.0"
-source = "git+https://github.com/OverbearingPearl/pearl-vim.git?rev=b392637de78429fc279313372ec58daa54aa08ca#b392637de78429fc279313372ec58daa54aa08ca"
+source = "git+https://github.com/OverbearingPearl/pearl-vim.git?rev=1b2aec72c9d28a467243691247f33dce9f231ff4#1b2aec72c9d28a467243691247f33dce9f231ff4"
 dependencies = [
  "pearl-text",
  "unicode-width",
