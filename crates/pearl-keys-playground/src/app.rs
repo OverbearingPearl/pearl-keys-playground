@@ -110,6 +110,9 @@ pub struct App {
     help: bool,
     notice: Option<String>,
     terminal: Terminal,
+    /// The columns the draft box was last drawn in. The pane draws through
+    /// `&App`, so this is a cell; the next key reflows to it.
+    draft_width: std::cell::Cell<usize>,
 }
 
 /// Build the draft for a style: banner, the words to practise on, then a
@@ -143,7 +146,25 @@ impl App {
             help: false,
             notice: None,
             terminal,
+            draft_width: std::cell::Cell::new(80),
         }
+    }
+
+    /// The columns the drawing pane gave the draft box, for the editors to
+    /// reflow to on the next key. One pair is lost to the box's borders.
+    pub fn set_draft_width(&self, width: usize) {
+        self.draft_width.set(width.saturating_sub(2).max(1));
+    }
+
+    /// The columns both editors will reflow to on the next key.
+    pub fn reflow_width(&self) -> usize {
+        self.draft_width.get()
+    }
+
+    /// What width each editor currently holds, for a host that wants to
+    /// check the two were told the same thing.
+    pub fn editor_widths(&self) -> (usize, usize) {
+        (self.vim.width(), self.emacs.width())
     }
 
     /// The terminal whose keys this playground has to live with.
@@ -231,6 +252,9 @@ impl App {
     /// Hand one key to the live style. A host command is only reported:
     /// there is no task to submit and no form to leave in a playground.
     pub fn press(&mut self, key: Key) -> Outcome {
+        let width = self.draft_width.get();
+        self.vim.set_width(width);
+        self.emacs.set_width(width);
         let map = self.map();
         let outcome = match self.style {
             Style::Plain => pearl_text::plain_handle(key, &mut self.buffer, &map, &mut self.killed),

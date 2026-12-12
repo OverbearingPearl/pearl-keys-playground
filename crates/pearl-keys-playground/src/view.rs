@@ -127,6 +127,10 @@ pub fn draw(area: Rect, frame: &mut Frame, editor: &App) {
     ])
     .areas(area);
 
+    // The draft box wraps at its inside width; tell the editors so a reflow
+    // lands on the same columns the screen draws.
+    editor.set_draft_width(middle.width as usize);
+
     let style = editor.style().name();
     let header = Line::from(vec![
         Span::styled(

@@ -465,3 +465,29 @@ gwt! {
         }
     }
 }
+
+gwt! {
+    given "a playground whose draft box is drawn in a narrow pane"
+    when "a key reaches the live editor"
+    then "both editors reflow to the box's inside width" {
+        let mut editor = App::new();
+        editor.set_draft_width(41); // two columns of box border
+        assert_eq!(editor.reflow_width(), 39);
+        editor.press(Key::ch('x'));
+        assert_eq!(editor.editor_widths(), (39, 39));
+    }
+}
+
+gwt! {
+    given "a pane that is redrawn wider"
+    when "the next key arrives"
+    then "the new width reaches both editors" {
+        let mut editor = App::new();
+        editor.set_draft_width(121);
+        editor.press(Key::ch('x'));
+        assert_eq!(editor.editor_widths(), (119, 119));
+        editor.set_draft_width(31);
+        editor.press(Key::ch('y'));
+        assert_eq!(editor.editor_widths(), (29, 29));
+    }
+}
