@@ -840,7 +840,7 @@ source = "git+https://github.com/OverbearingPearl/pearl-text.git#87df537c8e628e6
 [[package]]
 name = "pearl-vim"
 version = "0.1.0"
-source = "git+https://github.com/OverbearingPearl/pearl-vim.git?rev=c783aa8ad006db1e09a2398d8359de0db71dc1b7#c783aa8ad006db1e09a2398d8359de0db71dc1b7"
+source = "git+https://github.com/OverbearingPearl/pearl-vim.git?rev=8c807baa04d5157ac1289bfab51b9e50abdb5885#8c807baa04d5157ac1289bfab51b9e50abdb5885"
 dependencies = [
  "pearl-text",
  "unicode-width",
