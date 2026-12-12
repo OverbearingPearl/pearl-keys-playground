@@ -296,6 +296,8 @@ gwt! {
         assert!(plain.contains("arrow keys"), "{plain}");
         assert!(!plain.contains("w and b"), "{plain}");
         assert!(!plain.contains("C-f"), "{plain}");
+        assert!(plain.contains("Enter breaks the line"), "{plain}");
+        assert!(!plain.contains("C-j"), "{plain}");
 
         let vim = Style::Vim.sample();
         assert!(vim.contains("w and b"), "{vim}");
@@ -475,10 +477,10 @@ gwt! {
     when "a key reaches the live editor"
     then "both editors reflow to the box's inside width" {
         let mut editor = App::new();
-        editor.set_draft_width(41); // two columns of box border
-        assert_eq!(editor.reflow_width(), 39);
+        editor.set_draft_width(41); // two columns of box border, two of padding
+        assert_eq!(editor.reflow_width(), 37);
         editor.press(Key::ch('x'));
-        assert_eq!(editor.editor_widths(), (39, 39));
+        assert_eq!(editor.editor_widths(), (37, 37));
     }
 }
 
@@ -489,12 +491,12 @@ gwt! {
         let mut editor = App::new();
         editor.set_draft_width(121);
         editor.press(Key::ch('x'));
-        assert_eq!(editor.editor_widths(), (119, 119));
+        assert_eq!(editor.editor_widths(), (117, 117));
         // No draw between the resize and the key. The width the host reports
         // is enough; a stale value from the last frame would fold too wide.
         editor.set_draft_width(31);
         editor.press(Key::ch('y'));
-        assert_eq!(editor.editor_widths(), (29, 29));
+        assert_eq!(editor.editor_widths(), (27, 27));
     }
 }
 
@@ -640,6 +642,61 @@ gwt! {
         editor.toggle_style();
         assert_eq!(editor.style(), Style::Emacs);
         assert_eq!(editor.caret_shape(), pearl_vim::CursorShape::Bar);
+    }
+}
+
+gwt! {
+    given "a draft box drawn on the screen"
+    when "the frame is rendered"
+    then "the draft text and the caret start one cell inside the left border" {
+        use ratatui::backend::TestBackend;
+        use ratatui::Terminal;
+
+        let editor = App::new();
+        let backend = TestBackend::new(60, 24);
+        let mut screen = Terminal::new(backend).unwrap();
+        screen.draw(|f| view::draw(f.area(), f, &editor)).unwrap();
+        let buf = screen.backend().buffer();
+
+        // Row 1 is the top border; the banner is the first draft row.
+        assert_eq!(buf[(0, 1)].symbol(), "╭");
+        assert_eq!(buf[(1, 2)].symbol(), " ", "the banner touches the left border");
+        assert_eq!(buf[(2, 2)].symbol(), "┏", "the banner skipped the padding column");
+        let at = screen.backend().cursor_position();
+        assert_eq!(at.x, 2, "the caret is not inside the left padding");
+    }
+}
+
+gwt! {
+    given "a draft with a long line typed into it"
+    when "the frame is rendered"
+    then "the text wraps before the right padding and never touches the border" {
+        use ratatui::backend::TestBackend;
+        use ratatui::Terminal;
+
+        let mut editor = App::new();
+        for _ in 0..120 {
+            editor.press(Key::ch('x'));
+        }
+        let backend = TestBackend::new(60, 24);
+        let mut screen = Terminal::new(backend).unwrap();
+        screen.draw(|f| view::draw(f.area(), f, &editor)).unwrap();
+        let buf = screen.backend().buffer();
+
+        let right_border = buf.area.width - 1;
+        let padding = right_border - 1;
+        let written: Vec<u16> = (2..buf.area.height - 2)
+            .filter(|&y| (2..padding).any(|x| buf[(x, y)].symbol() == "x"))
+            .collect();
+        assert!(written.len() >= 2, "the long line did not wrap: {written:?}");
+        for y in written {
+            assert_eq!(
+                buf[(padding, y)].symbol(),
+                " ",
+                "text leaked into the right padding on row {y}"
+            );
+            assert_eq!(buf[(right_border, y)].symbol(), "│");
+        }
     }
 }
 

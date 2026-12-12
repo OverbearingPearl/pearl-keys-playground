@@ -17,7 +17,7 @@ use pearl_vim::{CursorShape, Mode, Vim};
 /// terminal sends: `w` and `b` here would just type letters, not move.
 const PLAIN_SAMPLE: &str = "\
 Walk with the arrow keys, Home and End go to the line's bounds.
-Backspace and Del erase; C-j breaks the line.
+Backspace and Del erase; Enter breaks the line.
 Type anywhere; Esc hands the words in.
 ";
 
@@ -151,9 +151,10 @@ impl App {
     }
 
     /// The columns the drawing pane gave the draft box, for the editors to
-    /// reflow to on the next key. One pair is lost to the box's borders.
+    /// reflow to on the next key. One pair is lost to the box's borders,
+    /// another to the padding that keeps the text off those borders.
     pub fn set_draft_width(&self, width: usize) {
-        self.draft_width.set(width.saturating_sub(2).max(1));
+        self.draft_width.set(width.saturating_sub(4).max(1));
     }
 
     /// The columns both editors will reflow to on the next key.
