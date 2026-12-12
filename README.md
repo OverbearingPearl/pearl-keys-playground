@@ -1,98 +1,44 @@
 # pearl-keys-playground
 
-A terminal to try the keys of `pearl-vim` and `pearl-emacs` without building
-a product around them. Both editors are state machines over `pearl-text`'s
-buffer; this crate is the host that gives them a screen, a shared draft and
-four keys of its own.
+Try the keys of `pearl-vim` and `pearl-emacs` in a live terminal, without
+building a product around them.
 
-```
+```sh
 cargo install pearl-keys-playground
 pearl-keys
 ```
 
-`pearl-keys` opens on a plain text field. `F2` walks plain → vim → emacs →
-plain; each switch clears the screen and writes that style's own ASCII
-banner into the draft, with the caret on the blank line directly underneath.
-Type in plain, press `Esc` and move with `h/j/k/l` in vim, or try `C-f`,
-`C-k`, `C-y` and `C-s` in emacs. Nothing is written to disk; `F3` puts the
-banner back.
+It opens on a plain text field. `F2` walks plain → vim → emacs → plain, clearing
+the screen and drawing that style's own ASCII banner with the caret on the blank
+line under it. Type in plain, press `Esc` and move with `h/j/k/l` in vim, or try
+`C-f`, `C-k`, `C-y` and `C-s` in emacs. Nothing is written to disk.
 
-The three banners are deliberately different. If switching only changed the
-status line, the difference between the editors would be something you had
-to read; a new logo on a cleared screen makes the change something you see.
-All three are drawn in the same box font, each spelling its own name; emacs
-takes the most room. Below the logo come that style's practice words, then
-the caret on a fresh blank line. The hints and the logo are tinted or grey so
-neither reads as something to type over.
+`F1` toggles the key list, `F3` resets the draft, `Ctrl-Q` leaves. The status
+line names the style and, in vim, the live mode; an advice line under the box
+says which keys this terminal cannot deliver and why.
 
-One advice line sits below the editing box, just above the status line, in
-the same colour as the status: both report the state of this terminal. It
-names the terminal and its key encoding, stays fixed as the draft grows, and
-is the same in all three styles: a terminal's identity does not change when
-the editor does. It is not part of the draft, so nothing typed can edit it.
-Enter breaks the line in every style; where an editor claims Enter for its
-own command, that command wins.
-
-| Key | Meaning |
-| --- | --- |
-| `F1` | show or hide the key list for the live style |
-| `F2` | next style: plain → vim → emacs → plain, with a clean draft |
-| `F3` | reset the draft and all three editors |
-| `Ctrl-Q` | leave |
-
-Every other key goes to the live editor. The status line names the style,
-vim's mode, a pending key, a recording, and a search or substitution while
-one is being typed. The caret is drawn in reverse video; a mark is
-underlined.
-
-## Why a separate crate
-
-The editors are libraries: they decide what a key means and how a buffer
-changes, and they leave the terminal to whoever drives them. Putting a
-binary in either library would make every consumer of that library compile
-a terminal stack it never uses. This crate owns that stack instead, and
-depends on all three libraries as a host should.
-
-The `gwt!` stories here cover the host half -- which key reaches which
-editor, that switching styles clears the draft and draws the right banner,
-that the caret lands under it, that host keys stay out of the buffer, and
-that the caret can be seen. The editors' own stories live in their
-repositories.
-
-## Keyboard support
-
-At startup the playground sends three short queries to the tty: XTVERSION for
-the terminal's name, the kitty keyboard flags for its key encoding, and a
-device-attribute query as a fence. It reads the answers before starting
-crossterm's event thread, so a terminal that stays silent costs 600 ms and
-nothing else. `TERM_PROGRAM` is the fallback for the name.
-
-A terminal that answers the keyboard query gets the kitty protocol, including
-alternate-key reports; Ghostty, kitty and WezTerm land here. macOS
-Terminal.app does not answer, so the plain encoding is used. Raw mode clears
-`IXON`, which means `C-s` and `C-r` still reach emacs there -- the old claim
-that XOFF eats them was wrong. What actually fails on Terminal.app is
-`M-f`/`M-b`/`M-d`: Option types an accent unless *Use Option as Meta key* is
-on. Emacs also loses `C-Space` to NUL on the plain encoding. The line under
-each banner says exactly which of these apply to the live style.
-
-## Building
-
-```
+```sh
 make lint     # the check suite shared by the family, in ci/
 make test     # the gwt stories in crates/*/tests/
 ```
 
-`ci/` is a subtree of `ci-rust`; a change to the suite is made there and
-pulled in with `git subtree pull --prefix=ci ... main --squash`.
-`config/ci.toml` is this repository's own policy.
+`ci/` is a subtree of `ci-rust`; `config/ci.toml` is this repository's own
+policy.
+
+## Details
+
+| Document | What it holds |
+|----------|---------------|
+| [docs/styles.md](docs/styles.md) | The three banners, host keys, caret and status |
+| [docs/terminals.md](docs/terminals.md) | Startup probe, keyboard encodings, unavailable keys |
 
 ## In the family
 
-- **Built on:** [pearl-text](https://crates.io/crates/pearl-text),
-  [pearl-vim](https://crates.io/crates/pearl-vim),
-  [pearl-emacs](https://crates.io/crates/pearl-emacs), and
-  [pearl-gwt](https://crates.io/crates/pearl-gwt) for its stories.
-- **Used by:** nobody -- it is the end a person tries first.
+- **Built on:** [pearl-text](https://github.com/OverbearingPearl/pearl-text),
+  [pearl-vim](https://github.com/OverbearingPearl/pearl-vim),
+  [pearl-emacs](https://github.com/OverbearingPearl/pearl-emacs), and
+  [pearl-gwt](https://github.com/OverbearingPearl/pearl-gwt) for its stories.
+- **Used by:** nobody — it is the end a person tries first.
 
-See [the family map](https://github.com/OverbearingPearl/pearl-agent#the-family) for the whole set.
+See [the family map](https://github.com/OverbearingPearl/pearl-agent#the-family)
+for the whole set.
