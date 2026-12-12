@@ -479,13 +479,15 @@ gwt! {
 }
 
 gwt! {
-    given "a pane that is redrawn wider"
-    when "the next key arrives"
-    then "the new width reaches both editors" {
+    given "a host that resizes the glass"
+    when "a key arrives before any redraw"
+    then "the new width still reaches both editors" {
         let mut editor = App::new();
         editor.set_draft_width(121);
         editor.press(Key::ch('x'));
         assert_eq!(editor.editor_widths(), (119, 119));
+        // No draw between the resize and the key. The width the host reports
+        // is enough; a stale value from the last frame would fold too wide.
         editor.set_draft_width(31);
         editor.press(Key::ch('y'));
         assert_eq!(editor.editor_widths(), (29, 29));

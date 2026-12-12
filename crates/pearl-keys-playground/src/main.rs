@@ -67,8 +67,8 @@ fn run(terminal: &mut Terminal<CrosstermBackend<io::Stdout>>, editor: &mut App) 
         if !event::poll(Duration::from_millis(50))? {
             continue;
         }
-        if let Event::Key(event) = event::read()? {
-            match keys::decode(event) {
+        match event::read()? {
+            Event::Key(event) => match keys::decode(event) {
                 Some(Action::Quit) => return Ok(()),
                 Some(Action::Help) => editor.toggle_help(),
                 Some(Action::Style) => {
@@ -83,7 +83,11 @@ fn run(terminal: &mut Terminal<CrosstermBackend<io::Stdout>>, editor: &mut App) 
                     editor.press(key);
                 }
                 None => {}
-            }
+            },
+            // The glass changed size. Report it before a key can arrive, so a
+            // reflow folds to the width on screen and not the one that left.
+            Event::Resize(columns, _) => editor.set_draft_width(columns as usize),
+            _ => {}
         }
     }
 }
