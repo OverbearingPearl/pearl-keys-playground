@@ -1,6 +1,6 @@
 [package]
 name = "pearl-keys-playground"
-description = "Try pearl's vim and emacs keys in a live terminal"
+description = "Try pearl's vim and emacs keys in a live terminal."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
