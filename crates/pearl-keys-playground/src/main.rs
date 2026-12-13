@@ -21,6 +21,7 @@ use crossterm::terminal::{
 };
 use keys::Action;
 use pearl_keys_playground::app::App;
+use pearl_keys_playground::cli;
 use pearl_keys_playground::keys;
 use pearl_keys_playground::terminal;
 use pearl_keys_playground::view;
@@ -29,6 +30,12 @@ use ratatui::Terminal;
 use ratatui::backend::CrosstermBackend;
 
 fn main() -> io::Result<()> {
+    // Answer before the terminal is touched: a version line needs no screen
+    // to put back, and raw mode would swallow it.
+    if cli::version_requested(std::env::args()) {
+        println!("{}", cli::version_line());
+        return Ok(());
+    }
     enable_raw_mode()?;
     let mut out = stdout();
     execute!(out, EnterAlternateScreen)?;

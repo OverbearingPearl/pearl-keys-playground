@@ -10,6 +10,9 @@ cargo install pearl-keys-playground
 pearl-keys
 ```
 
+`pearl-keys --version` (or `-V`) prints the version and leaves without opening
+a terminal.
+
 `pearl-keys` opens on a plain text field. `F2` walks plain → vim → emacs →
 plain; each switch clears the screen and writes that style's own ASCII
 banner into the draft, with the caret on the blank line directly underneath.

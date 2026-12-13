@@ -8,6 +8,7 @@
 use crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use pearl_gwt::gwt;
 use pearl_keys_playground::app::{App, Style};
+use pearl_keys_playground::cli;
 use pearl_keys_playground::keys::{Action, decode};
 use pearl_keys_playground::terminal::{self, Terminal};
 use pearl_keys_playground::view;
@@ -16,6 +17,20 @@ use pearl_text::{Code, Encoding, Key, Outcome};
 /// Press a character in the live style.
 fn type_key(editor: &mut App, c: char) -> Outcome {
     editor.press(Key::ch(c))
+}
+
+gwt! {
+    given "a launch that asks for the version"
+    when "the arguments are read before a terminal opens"
+    then "the answer names this binary and its package version" {
+        assert!(cli::version_requested(["pearl-keys", "--version"]));
+        assert!(cli::version_requested(["pearl-keys", "-V"]));
+        assert!(!cli::version_requested(["pearl-keys"]));
+        assert_eq!(
+            cli::version_line(),
+            format!("pearl-keys {}", env!("CARGO_PKG_VERSION"))
+        );
+    }
 }
 
 gwt! {

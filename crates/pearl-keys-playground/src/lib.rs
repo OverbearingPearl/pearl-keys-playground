@@ -8,6 +8,7 @@
 //! visible in the buffer's lines.
 
 pub mod app;
+pub mod cli;
 pub mod keys;
 pub mod terminal;
 pub mod view;
