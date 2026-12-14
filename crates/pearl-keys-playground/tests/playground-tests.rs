@@ -760,3 +760,84 @@ gwt! {
         assert_eq!(reversed, 0, "the help page left a caret behind");
     }
 }
+
+#[derive(Debug)]
+struct FakeClipboard {
+    words: std::sync::Mutex<Option<String>>,
+    written: std::sync::Mutex<Vec<String>>,
+}
+
+impl FakeClipboard {
+    fn words(text: &str) -> Self {
+        Self {
+            words: std::sync::Mutex::new(Some(text.to_string())),
+            written: std::sync::Mutex::new(Vec::new()),
+        }
+    }
+}
+
+impl pearl_clipboard::Clipboard for FakeClipboard {
+    fn read_picture(&self) -> Option<pearl_clipboard::ClipboardPicture> {
+        None
+    }
+    fn read_text(&self) -> Option<String> {
+        self.words.lock().unwrap().clone()
+    }
+    fn write_text(&self, words: &str) -> bool {
+        *self.words.lock().unwrap() = Some(words.to_string());
+        self.written.lock().unwrap().push(words.to_string());
+        true
+    }
+}
+
+gwt! {
+    given "a plain playground and words on the system clipboard"
+    when "the words are pasted into the draft"
+    then "they land as text and no editor is involved" {
+        let mut editor = App::new().with_clipboard(std::sync::Arc::new(FakeClipboard::words("outside words")));
+        editor.paste("outside words");
+        assert!(editor.buffer().text().contains("outside words"));
+    }
+}
+
+gwt! {
+    given "a vim playground and words on the system clipboard"
+    when "normal-mode p is pressed"
+    then "the same shared words land through vim's register" {
+        let mut editor = App::new().with_clipboard(std::sync::Arc::new(FakeClipboard::words("outside words")));
+        editor.toggle_style();
+        editor.press(Key::escape());
+        editor.press(Key::ch('p'));
+        assert!(editor.buffer().text().contains("outside words"));
+    }
+}
+
+gwt! {
+    given "an emacs playground and words on the system clipboard"
+    when "C-y is pressed"
+    then "the same shared words land through the kill ring" {
+        let mut editor = App::new().with_clipboard(std::sync::Arc::new(FakeClipboard::words("outside words")));
+        editor.toggle_style();
+        editor.toggle_style();
+        editor.press(Key::ch('y').ctrl());
+        assert!(editor.buffer().text().contains("outside words"));
+    }
+}
+
+gwt! {
+    given "an emacs playground with a kill"
+    when "the kill key is pressed"
+    then "the words are mirrored out to the system clipboard" {
+        let board = std::sync::Arc::new(FakeClipboard::words("stale"));
+        let mut editor = App::new().with_clipboard(board.clone());
+        editor.toggle_style();
+        editor.toggle_style();
+        editor.paste("kill me");
+        editor.press(Key::ch('a').ctrl());
+        editor.press(Key::ch('k').ctrl());
+        assert!(
+            board.written.lock().unwrap().iter().any(|w| w.contains("kill me")),
+            "the playground kill did not reach the shared clipboard"
+        );
+    }
+}

@@ -43,6 +43,12 @@ own command, that command wins.
 | `F3` | reset the draft and all three editors |
 | `Ctrl-Q` | leave |
 
+The terminal's paste puts words into the draft in every style. Vim's `p`/`P`
+and emacs's `C-y` also read the same system clipboard, through each editor's
+own register, and a yank made inside the playground is mirrored back out. A
+named vim register still reads only vim's store. There is no image row here,
+so the playground moves words only; use PEARL itself to attach a screenshot.
+
 Every other key goes to the live editor. The status line names the style,
 vim's mode, a pending key, a recording, and a search or substitution while
 one is being typed. The caret is drawn in reverse video; a mark is

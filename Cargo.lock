@@ -794,9 +794,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "pearl-clipboard"
+version = "0.3.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "669d82f3746d2e9b31e710efcfd4f89433f0679857aa65af26985b10d374a017"
+dependencies = [
+ "pearl-image",
+]
+
+[[package]]
 name = "pearl-emacs"
-version = "0.1.0"
-source = "git+https://github.com/OverbearingPearl/pearl-emacs.git?rev=d16528f8b170e326144da98ecef43a0aebd3a907#d16528f8b170e326144da98ecef43a0aebd3a907"
+version = "0.2.1"
+source = "git+https://github.com/OverbearingPearl/pearl-emacs.git?rev=601a4b326b326427893f7b6246b610c8fca533f7#601a4b326b326427893f7b6246b610c8fca533f7"
 dependencies = [
  "pearl-text",
  "unicode-width",
@@ -820,11 +829,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "pearl-image"
+version = "0.3.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "077120a091e9ca9eba73f48d4769cb581c7aa66ae3a39570bc44a20680aa7f47"
+dependencies = [
+ "serde",
+]
+
+[[package]]
 name = "pearl-keys-playground"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "crossterm",
  "libc",
+ "pearl-clipboard",
  "pearl-emacs",
  "pearl-gwt",
  "pearl-text",
@@ -839,8 +858,8 @@ source = "git+https://github.com/OverbearingPearl/pearl-text.git#938b18cff9986b9
 
 [[package]]
 name = "pearl-vim"
-version = "0.1.0"
-source = "git+https://github.com/OverbearingPearl/pearl-vim.git?rev=e62bb4d114945d3765914a0c46438136a5bf695a#e62bb4d114945d3765914a0c46438136a5bf695a"
+version = "0.2.1"
+source = "git+https://github.com/OverbearingPearl/pearl-vim.git?rev=3989a948a8d2b8d35c84f80b3adf17820fb759a7#3989a948a8d2b8d35c84f80b3adf17820fb759a7"
 dependencies = [
  "pearl-text",
  "unicode-width",

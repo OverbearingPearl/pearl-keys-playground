@@ -9,9 +9,10 @@
 //! without one.
 
 use crate::terminal::Terminal;
+use pearl_clipboard::AnyClipboard;
 use pearl_emacs::Emacs;
 use pearl_text::{Buffer, Code, Command, Encoding, Key, Outcome};
-use pearl_vim::{CursorShape, Mode, Vim};
+use pearl_vim::{CursorShape, Mode, Register, Vim};
 
 /// Words to try under the plain banner. Plain answers only the keys every
 /// terminal sends: `w` and `b` here would just type letters, not move.
@@ -106,6 +107,11 @@ pub struct App {
     vim: Vim,
     emacs: Emacs,
     killed: String,
+    /// The shared system clipboard, injected so a story never forks a
+    /// platform command. The playground has no image row, so only words
+    /// cross this line (ADR 112).
+    clipboard: Option<AnyClipboard>,
+    last_mirrored: Option<String>,
     style: Style,
     help: bool,
     notice: Option<String>,
@@ -142,11 +148,92 @@ impl App {
             vim: Vim::default(),
             emacs: Emacs::new(),
             killed,
+            clipboard: None,
+            last_mirrored: None,
             style: Style::Plain,
             help: false,
             notice: None,
             terminal,
             draft_width: std::cell::Cell::new(80),
+        }
+    }
+
+    /// Install the system clipboard. The binary installs the platform
+    /// adapter; a story installs fixed words and sees every write.
+    pub fn with_clipboard(mut self, clipboard: AnyClipboard) -> Self {
+        self.clipboard = Some(clipboard);
+        self
+    }
+
+    /// Take pasted text as text. There is no row or provider here, so a path
+    /// stays a path and pixels stay outside: this playground is for keys.
+    pub fn paste(&mut self, text: &str) {
+        self.buffer.insert(text);
+    }
+
+    /// Before the live editor sees a paste key, let the shared clipboard
+    /// answer it. Words go into that editor's own register and the key still
+    /// lands, so vim's `p`/`P` and emacs's `C-y` keep their placement. A named
+    /// register is left alone: it reads the editor's store by design.
+    fn try_clipboard_paste(&mut self, key: Key) -> bool {
+        let is_vim_paste = self.style == Style::Vim
+            && matches!(
+                self.vim.mode(),
+                Mode::Normal | Mode::Visual | Mode::VisualLine | Mode::VisualBlock
+            )
+            && self.vim.named_register().is_none()
+            && matches!(key.code, Code::Char('p' | 'P'))
+            && !key.ctrl
+            && !key.alt;
+        let is_emacs_y =
+            self.style == Style::Emacs && key.code == Code::Char('y') && key.ctrl && !key.alt;
+        if !is_vim_paste && !is_emacs_y {
+            return false;
+        }
+        let Some(board) = self.clipboard.clone() else {
+            return false;
+        };
+        if let Some(words) = board.read_text() {
+            if is_vim_paste {
+                self.vim.feed_words(&words, words.ends_with('\n'));
+            } else {
+                self.emacs.feed_words(&words);
+            }
+        }
+        false
+    }
+
+    /// Mirror a yank the live editor just made out to the shared clipboard.
+    /// Only a changed value, or one someone outside replaced since, is
+    /// written: typing a letter must not overwrite what a person copied.
+    fn mirror_yank(&mut self) {
+        let Some(board) = self.clipboard.clone() else {
+            return;
+        };
+        let current = match self.style {
+            Style::Plain => Some(self.killed.clone()),
+            Style::Emacs => {
+                let killed = self.emacs.killed();
+                (!killed.is_empty()).then(|| killed.to_string())
+            }
+            Style::Vim => self
+                .vim
+                .registers()
+                .get(&'"')
+                .and_then(Register::text)
+                .map(str::to_string),
+        };
+        let Some(words) = current.filter(|w| !w.is_empty()) else {
+            return;
+        };
+        let still_shared = board.read_text().is_some_and(|on| {
+            on.trim_end_matches(['\n', '\r']) == words.trim_end_matches(['\n', '\r'])
+        });
+        if self.last_mirrored.as_deref() == Some(words.as_str()) && still_shared {
+            return;
+        }
+        if board.write_text(&words) {
+            self.last_mirrored = Some(words);
         }
     }
 
@@ -225,6 +312,7 @@ impl App {
         let (buffer, killed) = fresh(self.style);
         self.buffer = buffer;
         self.killed = killed;
+        self.last_mirrored = None;
         self.vim = Vim::default();
         self.emacs = Emacs::new();
         self.notice = Some(format!("{} keys", self.style.name()));
@@ -241,6 +329,7 @@ impl App {
         let (buffer, killed) = fresh(self.style);
         self.buffer = buffer;
         self.killed = killed;
+        self.last_mirrored = None;
         self.vim = Vim::default();
         self.emacs = Emacs::new();
         self.notice = Some(String::from("draft reset"));
@@ -263,30 +352,29 @@ impl App {
     /// Hand one key to the live style. A host command is only reported:
     /// there is no task to submit and no form to leave in a playground.
     pub fn press(&mut self, key: Key) -> Outcome {
+        if self.try_clipboard_paste(key) {
+            return Outcome::Handled;
+        }
         let width = self.draft_width.get();
         self.vim.set_width(width);
         self.emacs.set_width(width);
         let map = self.map();
-        let outcome = match self.style {
+        let mut outcome = match self.style {
             Style::Plain => pearl_text::plain_handle(key, &mut self.buffer, &map, &mut self.killed),
             Style::Vim => self.vim.handle(key, &mut self.buffer, &map),
             Style::Emacs => self.emacs.handle(key, &mut self.buffer, &map),
         };
-        match outcome {
-            Outcome::Host(command) => {
-                self.notice = Some(host_note(command));
-            }
-            Outcome::Handled => {}
-            // None of the three libraries binds Enter to a line break. The
-            // playground is a text field, so the host picks the key up when
-            // the live editor leaves it alone.
-            Outcome::Ignored if key.code == Code::Enter => {
-                self.buffer.insert("\n");
-                return Outcome::Handled;
-            }
-            Outcome::Ignored => {}
-            _ => {}
+        // None of the three libraries binds Enter to a line break. The
+        // playground is a text field, so the host picks the key up when the
+        // live editor leaves it alone.
+        if outcome == Outcome::Ignored && key.code == Code::Enter {
+            self.buffer.insert("\n");
+            outcome = Outcome::Handled;
         }
+        if let Outcome::Host(command) = &outcome {
+            self.notice = Some(host_note(*command));
+        }
+        self.mirror_yank();
         outcome
     }
 

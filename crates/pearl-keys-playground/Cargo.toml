@@ -19,6 +19,7 @@ path = "src/main.rs"
 pearl-text.workspace = true
 pearl-vim.workspace = true
 pearl-emacs.workspace = true
+pearl-clipboard.workspace = true
 crossterm.workspace = true
 ratatui.workspace = true
 libc.workspace = true

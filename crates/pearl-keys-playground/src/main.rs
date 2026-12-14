@@ -12,14 +12,15 @@ use std::time::Duration;
 
 use crossterm::cursor::SetCursorStyle;
 use crossterm::event::{
-    self, Event, KeyboardEnhancementFlags, PopKeyboardEnhancementFlags,
-    PushKeyboardEnhancementFlags,
+    self, DisableBracketedPaste, EnableBracketedPaste, Event, KeyboardEnhancementFlags,
+    PopKeyboardEnhancementFlags, PushKeyboardEnhancementFlags,
 };
 use crossterm::execute;
 use crossterm::terminal::{
     EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode,
 };
 use keys::Action;
+use pearl_clipboard::SystemClipboard;
 use pearl_keys_playground::app::App;
 use pearl_keys_playground::cli;
 use pearl_keys_playground::keys;
@@ -38,7 +39,7 @@ fn main() -> io::Result<()> {
     }
     enable_raw_mode()?;
     let mut out = stdout();
-    execute!(out, EnterAlternateScreen)?;
+    execute!(out, EnterAlternateScreen, EnableBracketedPaste)?;
     // Probe before the first event poll: crossterm's reader thread would
     // otherwise eat the replies. The result decides both the key encoding
     // and the advice printed under each banner.
@@ -55,7 +56,7 @@ fn main() -> io::Result<()> {
         )?;
     }
     let mut screen = Terminal::new(CrosstermBackend::new(out))?;
-    let mut editor = App::with_terminal(info);
+    let mut editor = App::with_terminal(info).with_clipboard(std::sync::Arc::new(SystemClipboard));
 
     let result = run(&mut screen, &mut editor);
 
@@ -65,6 +66,7 @@ fn main() -> io::Result<()> {
     }
     execute!(
         screen.backend_mut(),
+        DisableBracketedPaste,
         SetCursorStyle::DefaultUserShape,
         LeaveAlternateScreen
     )?;
@@ -109,6 +111,9 @@ fn run(terminal: &mut Terminal<CrosstermBackend<io::Stdout>>, editor: &mut App) 
                 }
                 None => {}
             },
+            // A paste is text, not a burst of keys. The terminal owns the
+            // selection and sends it whole once bracketed paste is on.
+            Event::Paste(text) => editor.paste(&text),
             // The glass changed size. Report it before a key can arrive, so a
             // reflow folds to the width on screen and not the one that left.
             Event::Resize(columns, _) => editor.set_draft_width(columns as usize),
