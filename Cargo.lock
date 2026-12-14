@@ -839,7 +839,7 @@ dependencies = [
 
 [[package]]
 name = "pearl-keys-playground"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "crossterm",
  "libc",
@@ -853,8 +853,8 @@ dependencies = [
 
 [[package]]
 name = "pearl-text"
-version = "0.1.1"
-source = "git+https://github.com/OverbearingPearl/pearl-text.git#3ac01c552f9beb8dcdef55f186583ab25631f85d"
+version = "0.1.2"
+source = "git+https://github.com/OverbearingPearl/pearl-text.git#e19e6548ad5b5bbbefd5f0bf72cdb5b0aad8ccff"
 
 [[package]]
 name = "pearl-vim"
