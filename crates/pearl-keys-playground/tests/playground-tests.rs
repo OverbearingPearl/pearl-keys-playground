@@ -44,6 +44,18 @@ gwt! {
 }
 
 gwt! {
+    given "a playground that starts plain"
+    when "F1 is open"
+    then "the key list names undo, search, replace and the clipboard chords" {
+        let editor = App::new();
+        let keys: Vec<&str> = editor.keys().iter().map(|(keys, _)| *keys).collect();
+        for wanted in ["C-z|C-y", "C-a", "C-SPC", "C-c|C-x|C-v", "C-f", "C-r"] {
+            assert!(keys.contains(&wanted), "F1 dropped {wanted:?}: {keys:?}");
+        }
+    }
+}
+
+gwt! {
     given "a plain field under its banner"
     when "a sentence is typed"
     then "the words land on the caret's blank line" {
@@ -67,6 +79,39 @@ gwt! {
         let before = editor.buffer().caret();
         editor.press(Key::new(Code::Left));
         assert_eq!(editor.buffer().caret(), before - 1);
+    }
+}
+
+gwt! {
+    given "a plain field with words just typed"
+    when "undo and redo arrive"
+    then "the last letter goes back and comes forward" {
+        let mut editor = App::new();
+        type_key(&mut editor, 'a');
+        type_key(&mut editor, 'b');
+        editor.press(Key::ch('z').ctrl());
+        assert!(editor.buffer().text().ends_with('a'), "undo did not run in the host");
+        editor.press(Key::ch('y').ctrl());
+        assert!(editor.buffer().text().ends_with("ab"), "redo did not run in the host");
+    }
+}
+
+gwt! {
+    given "a plain field with a find question open"
+    when "its letters are typed"
+    then "the status line names the question and the caret follows the match" {
+        let mut editor = App::new();
+        editor.press(Key::ch('f').ctrl());
+        for c in "arrow".chars() {
+            type_key(&mut editor, c);
+        }
+        assert!(editor.status().contains("Find:  arrow"), "{}", editor.status());
+        let text = editor.buffer().text();
+        let byte = text.find("arrow").expect("the sample has no arrow to find");
+        let at = text[..byte].chars().count();
+        assert_eq!(editor.buffer().caret(), at, "the caret did not reach the word");
+        editor.press(Key::escape());
+        assert!(!editor.status().contains("Find:  arrow"), "the question stayed open");
     }
 }
 
@@ -310,7 +355,7 @@ gwt! {
         let plain = Style::Plain.sample();
         assert!(plain.contains("arrow keys"), "{plain}");
         assert!(!plain.contains("w and b"), "{plain}");
-        assert!(!plain.contains("C-f"), "{plain}");
+        assert!(plain.contains("C-f"), "{plain}");
         assert!(plain.contains("Enter breaks the line"), "{plain}");
         assert!(!plain.contains("C-j"), "{plain}");
 

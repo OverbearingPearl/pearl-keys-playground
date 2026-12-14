@@ -11,14 +11,16 @@
 use crate::terminal::Terminal;
 use pearl_clipboard::AnyClipboard;
 use pearl_emacs::Emacs;
-use pearl_text::{Buffer, Code, Command, Encoding, Key, Outcome};
+use pearl_text::{Buffer, Code, Command, Encoding, Key, Outcome, Plain};
 use pearl_vim::{CursorShape, Mode, Register, Vim};
 
-/// Words to try under the plain banner. Plain answers only the keys every
-/// terminal sends: `w` and `b` here would just type letters, not move.
+/// Words to try under the plain banner. Plain types without a mode, but it
+/// still knows undo, the clipboard and a find or replace question.
 const PLAIN_SAMPLE: &str = "\
 Walk with the arrow keys, Home and End go to the line's bounds.
 Backspace and Del erase; Enter breaks the line.
+C-z undoes, C-y redoes; C-a C-c C-x C-v copy and paste.
+C-f finds, C-r replaces; Tab trades the two halves of a replace.
 Type anywhere; Esc hands the words in.
 ";
 
@@ -104,6 +106,7 @@ impl Style {
 /// The whole playground. No terminal lives here.
 pub struct App {
     buffer: Buffer,
+    plain: Plain,
     vim: Vim,
     emacs: Emacs,
     killed: String,
@@ -145,6 +148,7 @@ impl App {
         let (buffer, killed) = fresh(Style::Plain);
         Self {
             buffer,
+            plain: Plain::new(),
             vim: Vim::default(),
             emacs: Emacs::new(),
             killed,
@@ -187,7 +191,9 @@ impl App {
             && !key.alt;
         let is_emacs_y =
             self.style == Style::Emacs && key.code == Code::Char('y') && key.ctrl && !key.alt;
-        if !is_vim_paste && !is_emacs_y {
+        let is_plain_v =
+            self.style == Style::Plain && key.code == Code::Char('v') && key.ctrl && !key.alt;
+        if !is_vim_paste && !is_emacs_y && !is_plain_v {
             return false;
         }
         let Some(board) = self.clipboard.clone() else {
@@ -196,8 +202,13 @@ impl App {
         if let Some(words) = board.read_text() {
             if is_vim_paste {
                 self.vim.feed_words(&words, words.ends_with('\n'));
-            } else {
+            } else if is_emacs_y {
                 self.emacs.feed_words(&words);
+            } else {
+                // The plain field's `C-v` is an ordinary yank; filling its
+                // kill string here lets one key paste what a person copied
+                // outside the playground (ADR 112).
+                self.killed = words;
             }
         }
         false
@@ -290,6 +301,11 @@ impl App {
         self.notice.as_deref()
     }
 
+    /// The plain field, so a screen can draw its question.
+    pub fn plain(&self) -> &Plain {
+        &self.plain
+    }
+
     /// The vim editor, so a screen can draw its mode and pending key.
     pub fn vim(&self) -> &Vim {
         &self.vim
@@ -313,6 +329,7 @@ impl App {
         self.buffer = buffer;
         self.killed = killed;
         self.last_mirrored = None;
+        self.plain = Plain::new();
         self.vim = Vim::default();
         self.emacs = Emacs::new();
         self.notice = Some(format!("{} keys", self.style.name()));
@@ -330,6 +347,7 @@ impl App {
         self.buffer = buffer;
         self.killed = killed;
         self.last_mirrored = None;
+        self.plain = Plain::new();
         self.vim = Vim::default();
         self.emacs = Emacs::new();
         self.notice = Some(String::from("draft reset"));
@@ -360,7 +378,9 @@ impl App {
         self.emacs.set_width(width);
         let map = self.map();
         let mut outcome = match self.style {
-            Style::Plain => pearl_text::plain_handle(key, &mut self.buffer, &map, &mut self.killed),
+            Style::Plain => self
+                .plain
+                .handle(key, &mut self.buffer, &map, &mut self.killed),
             Style::Vim => self.vim.handle(key, &mut self.buffer, &map),
             Style::Emacs => self.emacs.handle(key, &mut self.buffer, &map),
         };
@@ -406,9 +426,9 @@ impl App {
                 .unwrap_or_default(),
         };
         let query = match self.style {
+            Style::Plain => self.plain.query(),
             Style::Vim => self.vim.query(),
             Style::Emacs => self.emacs.query(),
-            Style::Plain => None,
         };
         let query = match query {
             Some(query) => match query.replacement() {
@@ -451,7 +471,7 @@ impl App {
     /// The keys the live style answers, in the order a hand meets them.
     pub fn keys(&self) -> Vec<(&'static str, &'static str)> {
         match self.style {
-            Style::Plain => pearl_text::help(),
+            Style::Plain => pearl_text::plain_help(),
             Style::Vim => pearl_vim::help(),
             Style::Emacs => pearl_emacs::help(),
         }
