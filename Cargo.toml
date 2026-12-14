@@ -3,7 +3,7 @@ resolver = "2"
 members = ["crates/*"]
 
 [workspace.package]
-version = "0.1.6"
+version = "0.1.7"
 edition = "2024"
 rust-version = "1.89"
 license = "MIT"
@@ -11,10 +11,10 @@ repository = "https://github.com/OverbearingPearl/pearl-keys-playground"
 authors = ["OverbearingPearl"]
 
 [workspace.dependencies]
-pearl-text = { git = "https://github.com/OverbearingPearl/pearl-text.git", version = "0.1.2" }
-pearl-vim = { git = "https://github.com/OverbearingPearl/pearl-vim.git", rev = "08bc5bd07a96cc3650cec56c9b72cd9fbcd04ce0", version = "0.2.2" }
-pearl-emacs = { git = "https://github.com/OverbearingPearl/pearl-emacs.git", rev = "554744f5f53790cc7f3e0fe72b5b71af873eb7c7", version = "0.2.3" }
-pearl-clipboard = "0.3.7"
+pearl-text = { git = "https://github.com/OverbearingPearl/pearl-text.git", version = "0.1.3" }
+pearl-vim = { git = "https://github.com/OverbearingPearl/pearl-vim.git", rev = "b98e90ba4bae3bf5e65a47e716a17249174ba2d4", version = "0.2.3" }
+pearl-emacs = { git = "https://github.com/OverbearingPearl/pearl-emacs.git", rev = "5c344de1e0b8a68c81bdc572871cfce246dc335e", version = "0.2.4" }
+pearl-clipboard = "0.3.8"
 pearl-gwt = { git = "https://github.com/OverbearingPearl/pearl-gwt.git", version = "0.1.0" }
 crossterm = "0.29"
 ratatui = "0.30"
