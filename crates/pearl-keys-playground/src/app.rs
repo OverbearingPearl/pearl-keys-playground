@@ -114,7 +114,6 @@ pub struct App {
     /// platform command. The playground has no image row, so only words
     /// cross this line (ADR 112).
     clipboard: Option<AnyClipboard>,
-    last_mirrored: Option<String>,
     style: Style,
     help: bool,
     notice: Option<String>,
@@ -153,7 +152,6 @@ impl App {
             emacs: Emacs::new(),
             killed,
             clipboard: None,
-            last_mirrored: None,
             style: Style::Plain,
             help: false,
             notice: None,
@@ -179,31 +177,32 @@ impl App {
     /// answer it. Words go into that editor's own register and the key still
     /// lands, so vim's `p`/`P` and emacs's `C-y` keep their placement. A named
     /// register is left alone: it reads the editor's store by design.
-    fn try_clipboard_paste(&mut self, key: Key) -> bool {
+    fn prepare_clipboard_paste(&mut self, command: Option<Command>) {
         let is_vim_paste = self.style == Style::Vim
-            && matches!(
-                self.vim.mode(),
-                Mode::Normal | Mode::Visual | Mode::VisualLine | Mode::VisualBlock
-            )
-            && self.vim.named_register().is_none()
-            && matches!(key.code, Code::Char('p' | 'P'))
-            && !key.ctrl
-            && !key.alt;
-        let is_emacs_y =
-            self.style == Style::Emacs && key.code == Code::Char('y') && key.ctrl && !key.alt;
-        let is_plain_v =
-            self.style == Style::Plain && key.code == Code::Char('v') && key.ctrl && !key.alt;
+            && matches!(command, Some(Command::Yank | Command::PasteBefore))
+            && self.vim.query().is_none()
+            && self.vim.pending().is_none()
+            && self.vim.named_register().is_none();
+        let is_emacs_y = self.style == Style::Emacs
+            && self.emacs.query().is_none()
+            && self.emacs.pending().is_none()
+            && command == Some(Command::Yank);
+        let is_plain_v = self.style == Style::Plain
+            && self.plain.query().is_none()
+            && command == Some(Command::Yank);
         if !is_vim_paste && !is_emacs_y && !is_plain_v {
-            return false;
+            return;
         }
-        let Some(board) = self.clipboard.clone() else {
-            return false;
+        let Some(board) = &self.clipboard else {
+            return;
         };
         if let Some(words) = board.read_text() {
             if is_vim_paste {
                 self.vim.feed_words(&words, words.ends_with('\n'));
             } else if is_emacs_y {
-                self.emacs.feed_words(&words);
+                if self.emacs.killed() != words {
+                    self.emacs.feed_words(&words);
+                }
             } else {
                 // The plain field's `C-v` is an ordinary yank; filling its
                 // kill string here lets one key paste what a person copied
@@ -211,41 +210,28 @@ impl App {
                 self.killed = words;
             }
         }
-        false
     }
 
-    /// Mirror a yank the live editor just made out to the shared clipboard.
-    /// Only a changed value, or one someone outside replaced since, is
-    /// written: typing a letter must not overwrite what a person copied.
-    fn mirror_yank(&mut self) {
-        let Some(board) = self.clipboard.clone() else {
-            return;
-        };
-        let current = match self.style {
-            Style::Plain => Some(self.killed.clone()),
-            Style::Emacs => {
-                let killed = self.emacs.killed();
-                (!killed.is_empty()).then(|| killed.to_string())
-            }
+    /// Only the unnamed register belongs to the shared clipboard.
+    fn yank_words(&self) -> &str {
+        match self.style {
+            Style::Plain => &self.killed,
+            Style::Emacs => self.emacs.killed(),
             Style::Vim => self
                 .vim
                 .registers()
                 .get(&'"')
                 .and_then(Register::text)
-                .map(str::to_string),
-        };
-        let Some(words) = current.filter(|w| !w.is_empty()) else {
-            return;
-        };
-        let still_shared = board.read_text().is_some_and(|on| {
-            on.trim_end_matches(['\n', '\r']) == words.trim_end_matches(['\n', '\r'])
-        });
-        if self.last_mirrored.as_deref() == Some(words.as_str()) && still_shared {
-            return;
+                .unwrap_or_default(),
         }
-        if board.write_text(&words) {
-            self.last_mirrored = Some(words);
-        }
+    }
+
+    /// The pinned editors expose no copy event. They replace the owned text
+    /// even for identical copies, or append to it for consecutive Emacs kills.
+    /// Compare only address and length across one dispatch, never dereference
+    /// the old address or scan the contents on ordinary keys.
+    fn yank_stamp(words: &str) -> (*const u8, usize) {
+        (words.as_ptr(), words.len())
     }
 
     /// The columns the drawing pane gave the draft box, for the editors to
@@ -328,7 +314,6 @@ impl App {
         let (buffer, killed) = fresh(self.style);
         self.buffer = buffer;
         self.killed = killed;
-        self.last_mirrored = None;
         self.plain = Plain::new();
         self.vim = Vim::default();
         self.emacs = Emacs::new();
@@ -346,7 +331,6 @@ impl App {
         let (buffer, killed) = fresh(self.style);
         self.buffer = buffer;
         self.killed = killed;
-        self.last_mirrored = None;
         self.plain = Plain::new();
         self.vim = Vim::default();
         self.emacs = Emacs::new();
@@ -370,13 +354,25 @@ impl App {
     /// Hand one key to the live style. A host command is only reported:
     /// there is no task to submit and no form to leave in a playground.
     pub fn press(&mut self, key: Key) -> Outcome {
-        if self.try_clipboard_paste(key) {
-            return Outcome::Handled;
-        }
+        let map = self.map();
+        let command = map.on(key);
+        self.prepare_clipboard_paste(command);
+        // Snapshot after feeding external words so a paste never echoes them.
+        let before = self
+            .clipboard
+            .as_ref()
+            .map(|_| Self::yank_stamp(self.yank_words()));
         let width = self.draft_width.get();
         self.vim.set_width(width);
         self.emacs.set_width(width);
-        let map = self.map();
+        // Plain can reuse its clipboard allocation even on identical copies.
+        let copy_selection = self.style == Style::Plain
+            && self.plain.query().is_none()
+            && self.buffer.selection().is_some()
+            && matches!(
+                command,
+                Some(Command::CopySelection | Command::KillSelection)
+            );
         let mut outcome = match self.style {
             Style::Plain => self
                 .plain
@@ -394,7 +390,12 @@ impl App {
         if let Outcome::Host(command) = &outcome {
             self.notice = Some(host_note(*command));
         }
-        self.mirror_yank();
+        if let (Some(board), Some(before)) = (&self.clipboard, before) {
+            let words = self.yank_words();
+            if !words.is_empty() && (copy_selection || before != Self::yank_stamp(words)) {
+                board.write_text(words);
+            }
+        }
         outcome
     }
 

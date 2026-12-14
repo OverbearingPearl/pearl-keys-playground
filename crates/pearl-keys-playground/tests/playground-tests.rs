@@ -808,6 +808,7 @@ gwt! {
 
 #[derive(Debug)]
 struct FakeClipboard {
+    reads: std::sync::atomic::AtomicUsize,
     words: std::sync::Mutex<Option<String>>,
     written: std::sync::Mutex<Vec<String>>,
 }
@@ -815,9 +816,16 @@ struct FakeClipboard {
 impl FakeClipboard {
     fn words(text: &str) -> Self {
         Self {
+            reads: std::sync::atomic::AtomicUsize::new(0),
             words: std::sync::Mutex::new(Some(text.to_string())),
             written: std::sync::Mutex::new(Vec::new()),
         }
+    }
+    fn counts(&self) -> (usize, usize) {
+        (
+            self.reads.load(std::sync::atomic::Ordering::Relaxed),
+            self.written.lock().unwrap().len(),
+        )
     }
 }
 
@@ -826,6 +834,8 @@ impl pearl_clipboard::Clipboard for FakeClipboard {
         None
     }
     fn read_text(&self) -> Option<String> {
+        self.reads
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         self.words.lock().unwrap().clone()
     }
     fn write_text(&self, words: &str) -> bool {
@@ -839,9 +849,11 @@ gwt! {
     given "a plain playground and words on the system clipboard"
     when "the words are pasted into the draft"
     then "they land as text and no editor is involved" {
-        let mut editor = App::new().with_clipboard(std::sync::Arc::new(FakeClipboard::words("outside words")));
+        let board = std::sync::Arc::new(FakeClipboard::words("outside words"));
+        let mut editor = App::new().with_clipboard(board.clone());
         editor.paste("outside words");
         assert!(editor.buffer().text().contains("outside words"));
+        assert_eq!(board.counts(), (0, 0));
     }
 }
 
@@ -849,11 +861,13 @@ gwt! {
     given "a vim playground and words on the system clipboard"
     when "normal-mode p is pressed"
     then "the same shared words land through vim's register" {
-        let mut editor = App::new().with_clipboard(std::sync::Arc::new(FakeClipboard::words("outside words")));
+        let board = std::sync::Arc::new(FakeClipboard::words("outside words"));
+        let mut editor = App::new().with_clipboard(board.clone());
         editor.toggle_style();
         editor.press(Key::escape());
         editor.press(Key::ch('p'));
         assert!(editor.buffer().text().contains("outside words"));
+        assert_eq!(board.counts(), (1, 0));
     }
 }
 
@@ -861,11 +875,13 @@ gwt! {
     given "an emacs playground and words on the system clipboard"
     when "C-y is pressed"
     then "the same shared words land through the kill ring" {
-        let mut editor = App::new().with_clipboard(std::sync::Arc::new(FakeClipboard::words("outside words")));
+        let board = std::sync::Arc::new(FakeClipboard::words("outside words"));
+        let mut editor = App::new().with_clipboard(board.clone());
         editor.toggle_style();
         editor.toggle_style();
         editor.press(Key::ch('y').ctrl());
         assert!(editor.buffer().text().contains("outside words"));
+        assert_eq!(board.counts(), (1, 0));
     }
 }
 
@@ -880,9 +896,116 @@ gwt! {
         editor.paste("kill me");
         editor.press(Key::ch('a').ctrl());
         editor.press(Key::ch('k').ctrl());
+        assert_eq!(board.counts(), (0, 1));
         assert!(
             board.written.lock().unwrap().iter().any(|w| w.contains("kill me")),
             "the playground kill did not reach the shared clipboard"
         );
+    }
+}
+
+gwt! {
+    given "a plain playground and words on the system clipboard"
+    when "C-v is pressed"
+    then "the words land without being copied back" {
+        let board = std::sync::Arc::new(FakeClipboard::words("external"));
+        let mut editor = App::new().with_clipboard(board.clone());
+        editor.press(Key::ch('v').ctrl());
+        assert!(editor.buffer().text().ends_with("external"));
+        assert_eq!(board.counts(), (1, 0));
+    }
+}
+
+gwt! {
+    given "a plain selection already copied"
+    when "C-c is pressed again"
+    then "the same words are written twice without reading" {
+        let board = std::sync::Arc::new(FakeClipboard::words(""));
+        let mut editor = App::new().with_clipboard(board.clone());
+        editor.press(Key::ch('a').ctrl());
+        editor.press(Key::ch('c').ctrl());
+        editor.press(Key::ch('c').ctrl());
+        assert_eq!(board.counts(), (0, 2));
+        assert_eq!(board.written.lock().unwrap().as_slice(), [editor.buffer().text(); 2]);
+    }
+}
+
+gwt! {
+    given "a plain copy replaced on the clipboard by another application"
+    when "a letter is typed"
+    then "the clipboard is neither read nor overwritten" {
+        let board = std::sync::Arc::new(FakeClipboard::words(""));
+        let mut editor = App::new().with_clipboard(board.clone());
+        editor.press(Key::ch('a').ctrl());
+        editor.press(Key::ch('c').ctrl());
+        *board.words.lock().unwrap() = Some("external".to_string());
+        type_key(&mut editor, 'a');
+        assert_eq!(board.counts(), (0, 1));
+        assert_eq!(board.words.lock().unwrap().as_deref(), Some("external"));
+    }
+}
+
+gwt! {
+    given "a vim line already yanked and another yank pending"
+    when "the second y completes the yank"
+    then "only the two complete yanks write the line" {
+        let board = std::sync::Arc::new(FakeClipboard::words(""));
+        let mut editor = App::new().with_clipboard(board.clone());
+        editor.toggle_style();
+        editor.paste("line");
+        for c in "yyy".chars() {
+            type_key(&mut editor, c);
+        }
+        assert_eq!(board.counts(), (0, 1));
+        type_key(&mut editor, 'y');
+        assert_eq!(board.counts(), (0, 2));
+        assert_eq!(board.written.lock().unwrap().as_slice(), ["line\n"; 2]);
+    }
+}
+
+gwt! {
+    given "a vim search prompt"
+    when "p is typed"
+    then "the letter goes into the query without reading the clipboard" {
+        let board = std::sync::Arc::new(FakeClipboard::words("external"));
+        let mut editor = App::new().with_clipboard(board.clone());
+        editor.toggle_style();
+        type_key(&mut editor, '/');
+        type_key(&mut editor, 'p');
+        assert_eq!(editor.vim().query().unwrap().text(), "p");
+        assert_eq!(board.counts(), (0, 0));
+    }
+}
+
+gwt! {
+    given "an emacs kill at the end of the draft"
+    when "C-k has nothing left to kill"
+    then "the previous kill is not copied again" {
+        let board = std::sync::Arc::new(FakeClipboard::words(""));
+        let mut editor = App::new().with_clipboard(board.clone());
+        editor.toggle_style();
+        editor.toggle_style();
+        editor.paste("gone");
+        editor.press(Key::ch('a').ctrl());
+        editor.press(Key::ch('k').ctrl());
+        editor.press(Key::ch('k').ctrl());
+        assert_eq!(board.counts(), (0, 1));
+    }
+}
+
+gwt! {
+    given "a vim line yanked into register a"
+    when "the named register is put"
+    then "the local line returns without touching the system clipboard" {
+        let board = std::sync::Arc::new(FakeClipboard::words("external"));
+        let mut editor = App::new().with_clipboard(board.clone());
+        editor.toggle_style();
+        editor.paste("local");
+        for c in "\"ayy\"a".chars() {
+            type_key(&mut editor, c);
+        }
+        type_key(&mut editor, 'p');
+        assert_eq!(editor.buffer().text().matches("local").count(), 2);
+        assert_eq!(board.counts(), (0, 0));
     }
 }
