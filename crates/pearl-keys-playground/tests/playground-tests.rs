@@ -202,6 +202,21 @@ gwt! {
 }
 
 gwt! {
+    given "the two keys a plain keyboard uses to read a long draft"
+    when "PageUp and PageDown are decoded"
+    then "they ask the host to move the view, not the editor" {
+        assert_eq!(
+            decode(KeyEvent::new(KeyCode::PageDown, KeyModifiers::NONE)),
+            Some(Action::PageDown)
+        );
+        assert_eq!(
+            decode(KeyEvent::new(KeyCode::PageUp, KeyModifiers::NONE)),
+            Some(Action::PageUp)
+        );
+    }
+}
+
+gwt! {
     given "a plain letter and a control chord"
     when "they are decoded"
     then "the editors receive a key with the right code and modifier" {
@@ -405,7 +420,7 @@ gwt! {
             }
             let backend = TestBackend::new(60, 24);
             let mut screen = Terminal::new(backend).unwrap();
-            screen.draw(|f| view::draw(f.area(), f, &editor)).unwrap();
+            screen.draw(|f| view::draw(f.area(), f, &mut editor)).unwrap();
 
             let advice_y = screen.backend().buffer().area.height - 2;
             let read = |screen: &Terminal<TestBackend>, y: u16| -> (Color, String) {
@@ -427,7 +442,7 @@ gwt! {
                 editor.press(Key::new(Code::Enter));
                 type_key(&mut editor, c);
             }
-            screen.draw(|f| view::draw(f.area(), f, &editor)).unwrap();
+            screen.draw(|f| view::draw(f.area(), f, &mut editor)).unwrap();
             let (fg, text) = read(&screen, advice_y);
             assert_eq!(fg, Color::Yellow, "advice moved: {text}");
             assert!(text.starts_with("› unknown terminal"), "{text}");
@@ -533,6 +548,162 @@ gwt! {
 }
 
 gwt! {
+    given "a draft whose caret has reached the last row the box can show"
+    when "Enter is pressed in each style"
+    then "the new line and the caret are both still inside the box" {
+        use ratatui::backend::TestBackend;
+        use ratatui::Terminal;
+
+        for style in 0..3 {
+            let mut editor = App::new();
+            for _ in 0..style {
+                editor.toggle_style();
+            }
+            // Vim begins in Normal, where a letter moves rather than writes.
+            if style == 1 {
+                editor.press(Key::ch('i'));
+            }
+            editor.set_view_height(8);
+            for _ in 0..20 {
+                editor.press(Key::new(Code::Enter));
+            }
+            assert!(editor.view_top() > 0, "style {style} never followed the caret");
+
+            let backend = TestBackend::new(50, 13); // eight rows inside the box
+            let mut screen = Terminal::new(backend).unwrap();
+            screen.draw(|f| view::draw(f.area(), f, &mut editor)).unwrap();
+            let at = screen.backend().cursor_position();
+            assert!(
+                at.y >= 2 && at.y <= 9,
+                "style {style} drew the caret outside the box: {at:?}"
+            );
+            assert!(
+                editor.buffer().text().matches('\n').count() >= 20,
+                "style {style} stopped taking newlines"
+            );
+        }
+    }
+}
+
+gwt! {
+    given "a draft taller than the draft box in each style"
+    when "that style's own page keys are pressed"
+    then "the host moves the view by a page, half a page and one row" {
+        for style in 0..3 {
+            let mut editor = App::new();
+            for _ in 0..style {
+                editor.toggle_style();
+            }
+            editor.set_view_height(8);
+            editor.paste(&"line\n".repeat(40));
+            assert_eq!(editor.view_top(), 0, "style {style} started scrolled");
+
+            match style {
+                0 => {
+                    editor.page(8);
+                    assert_eq!(editor.view_top(), 8);
+                    editor.page(-8);
+                    assert_eq!(editor.view_top(), 0);
+                }
+                1 => {
+                    editor.press(Key::ch('f').ctrl());
+                    assert_eq!(editor.view_top(), 8, "C-f did not page down");
+                    editor.press(Key::ch('b').ctrl());
+                    assert_eq!(editor.view_top(), 0, "C-b did not page up");
+                    editor.press(Key::ch('d').ctrl());
+                    assert_eq!(editor.view_top(), 4, "C-d did not scroll half a page");
+                    editor.press(Key::ch('u').ctrl());
+                    assert_eq!(editor.view_top(), 0, "C-u did not scroll back");
+                    editor.press(Key::ch('e').ctrl());
+                    assert_eq!(editor.view_top(), 1, "C-e did not scroll one row");
+                    editor.press(Key::ch('y').ctrl());
+                    assert_eq!(editor.view_top(), 0, "C-y did not scroll back one row");
+                }
+                2 => {
+                    editor.press(Key::ch('v').ctrl());
+                    assert_eq!(editor.view_top(), 8, "C-v did not page down");
+                    editor.press(Key::ch('v').alt());
+                    assert_eq!(editor.view_top(), 0, "M-v did not page up");
+                }
+                _ => unreachable!(),
+            }
+        }
+    }
+}
+
+gwt! {
+    given "an emacs playground with outside words on the clipboard"
+    when "C-v pages the draft and C-y is pressed afterwards"
+    then "paging leaves the clipboard alone and C-y still pastes" {
+        let board = std::sync::Arc::new(FakeClipboard::words("outside words"));
+        let mut editor = App::new().with_clipboard(board.clone());
+        editor.toggle_style();
+        editor.toggle_style();
+        editor.set_view_height(8);
+        editor.paste(&"line\n".repeat(40));
+
+        editor.press(Key::ch('v').ctrl());
+        assert_eq!(editor.view_top(), 8);
+        assert!(!editor.buffer().text().contains("outside words"));
+        assert_eq!(board.counts(), (0, 0));
+
+        editor.press(Key::ch('y').ctrl());
+        assert!(editor.buffer().text().contains("outside words"));
+        assert_eq!(board.counts(), (1, 0));
+    }
+}
+
+gwt! {
+    given "a vim draft whose caret is below the visible page"
+    when "z then t, z then z and z then b are pressed"
+    then "the host puts the caret row at the top, middle and bottom" {
+        let mut editor = App::new();
+        editor.toggle_style();
+        editor.set_view_height(8);
+        editor.paste(&"line\n".repeat(40));
+        editor.press(Key::ch('g'));
+        editor.press(Key::ch('g'));
+        for _ in 0..20 {
+            editor.press(Key::ch('j'));
+        }
+        let row = view::caret_row(editor.buffer(), editor.reflow_width());
+        let bottom = editor.max_top();
+        assert!(row > 8 && bottom >= row, "caret row {row}, bottom {bottom}");
+
+        editor.page(isize::MAX / 2);
+        editor.press(Key::ch('z'));
+        editor.press(Key::ch('t'));
+        assert_eq!(editor.view_top(), row);
+
+        editor.press(Key::ch('z'));
+        editor.press(Key::ch('z'));
+        assert_eq!(editor.view_top(), row.saturating_sub(4));
+
+        editor.press(Key::ch('z'));
+        editor.press(Key::ch('b'));
+        assert_eq!(editor.view_top(), row + 1 - 8);
+    }
+}
+
+gwt! {
+    given "a playground in each style"
+    when "the status line is read"
+    then "it names the host keys that page the draft" {
+        for (style, keys) in ["PgUp|PgDn", "C-f|C-b", "C-v|M-v"].into_iter().enumerate() {
+            let mut editor = App::new();
+            for _ in 0..style {
+                editor.toggle_style();
+            }
+            assert!(
+                editor.status().contains(keys),
+                "style {style} did not name its page keys: {}",
+                editor.status()
+            );
+        }
+    }
+}
+
+gwt! {
     given "a playground whose draft box is drawn in a narrow pane"
     when "a key reaches the live editor"
     then "both editors reflow to the box's inside width" {
@@ -577,7 +748,7 @@ gwt! {
             editor.toggle_help();
             let backend = TestBackend::new(140, 40);
             let mut screen = Terminal::new(backend).unwrap();
-            screen.draw(|f| view::draw(f.area(), f, &editor)).unwrap();
+            screen.draw(|f| view::draw(f.area(), f, &mut editor)).unwrap();
             let buf = screen.backend().buffer();
 
             let green_keys = |needle: &str| -> Vec<(u16, u16)> {
@@ -626,7 +797,7 @@ gwt! {
         editor.toggle_help();
         let backend = TestBackend::new(100, 24);
         let mut screen = Terminal::new(backend).unwrap();
-        screen.draw(|f| view::draw(f.area(), f, &editor)).unwrap();
+        screen.draw(|f| view::draw(f.area(), f, &mut editor)).unwrap();
         let buf = screen.backend().buffer();
 
         assert_eq!(buf[(0, 1)].symbol(), "╭");
@@ -712,10 +883,10 @@ gwt! {
         use ratatui::backend::TestBackend;
         use ratatui::Terminal;
 
-        let editor = App::new();
+        let mut editor = App::new();
         let backend = TestBackend::new(60, 24);
         let mut screen = Terminal::new(backend).unwrap();
-        screen.draw(|f| view::draw(f.area(), f, &editor)).unwrap();
+        screen.draw(|f| view::draw(f.area(), f, &mut editor)).unwrap();
         let buf = screen.backend().buffer();
 
         // Row 1 is the top border; the banner is the first draft row.
@@ -740,7 +911,7 @@ gwt! {
         }
         let backend = TestBackend::new(60, 24);
         let mut screen = Terminal::new(backend).unwrap();
-        screen.draw(|f| view::draw(f.area(), f, &editor)).unwrap();
+        screen.draw(|f| view::draw(f.area(), f, &mut editor)).unwrap();
         let buf = screen.backend().buffer();
 
         let right_border = buf.area.width - 1;
@@ -768,10 +939,10 @@ gwt! {
         use ratatui::style::Modifier;
         use ratatui::Terminal;
 
-        let editor = App::new();
+        let mut editor = App::new();
         let backend = TestBackend::new(60, 24);
         let mut screen = Terminal::new(backend).unwrap();
-        screen.draw(|f| view::draw(f.area(), f, &editor)).unwrap();
+        screen.draw(|f| view::draw(f.area(), f, &mut editor)).unwrap();
         let at = screen.backend().cursor_position();
         let cell = screen.backend().buffer()[(at.x, at.y)].clone();
         assert!(
@@ -796,13 +967,67 @@ gwt! {
         editor.toggle_help();
         let backend = TestBackend::new(100, 24);
         let mut screen = Terminal::new(backend).unwrap();
-        screen.draw(|f| view::draw(f.area(), f, &editor)).unwrap();
+        screen.draw(|f| view::draw(f.area(), f, &mut editor)).unwrap();
         let buf = screen.backend().buffer();
         let reversed = (0..buf.area.width)
             .flat_map(|x| (0..buf.area.height).map(move |y| (x, y)))
             .filter(|(x, y)| buf[(*x, *y)].style().add_modifier.contains(Modifier::REVERSED))
             .count();
         assert_eq!(reversed, 0, "the help page left a caret behind");
+    }
+}
+
+gwt! {
+    given "an emacs playground holding a long draft"
+    when "C-l is pressed three times"
+    then "the caret's row goes middle, top and bottom without editing" {
+        let mut editor = App::new();
+        while editor.style() != Style::Emacs {
+            editor.toggle_style();
+        }
+        let words = (1..=30)
+            .map(|n| format!("line {n}"))
+            .collect::<Vec<_>>()
+            .join("\n");
+        editor.paste(&words);
+        editor.set_view_height(8);
+        for _ in 0..15 {
+            editor.press(Key::ch('p').ctrl());
+        }
+        let caret = view::caret_row(editor.buffer(), editor.reflow_width());
+
+        let recenter = Outcome::Host(pearl_text::Command::Recenter);
+        assert_eq!(editor.press(Key::ch('l').ctrl()), recenter);
+        assert_eq!(editor.view_top(), caret - 4, "C-l did not centre");
+        assert_eq!(editor.press(Key::ch('l').ctrl()), recenter);
+        assert_eq!(editor.view_top(), caret, "C-l did not go to the top");
+        assert_eq!(editor.press(Key::ch('l').ctrl()), recenter);
+        assert_eq!(editor.view_top(), caret + 1 - 8, "C-l did not go to the bottom");
+        assert!(
+            editor.buffer().text().ends_with(&words),
+            "recentering wrote in the draft"
+        );
+    }
+}
+
+gwt! {
+    given "an emacs playground"
+    when "a number follows C-u and a delete arrives"
+    then "the editor repeats the delete in the host's draft" {
+        let mut editor = App::new();
+        while editor.style() != Style::Emacs {
+            editor.toggle_style();
+        }
+        editor.paste("abcdef");
+        editor.press(Key::ch('a').ctrl());
+        for key in [Key::ch('u').ctrl(), Key::ch('3'), Key::ch('d').ctrl()] {
+            editor.press(key);
+        }
+        assert!(
+            editor.buffer().text().ends_with("def"),
+            "the count did not delete three characters"
+        );
+        assert!(!editor.buffer().text().contains("abcdef"));
     }
 }
 

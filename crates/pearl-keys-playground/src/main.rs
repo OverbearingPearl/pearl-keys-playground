@@ -106,6 +106,8 @@ fn run(terminal: &mut Terminal<CrosstermBackend<io::Stdout>>, editor: &mut App) 
                     editor.reset();
                     terminal.clear()?;
                 }
+                Some(Action::PageUp) => editor.page_up(),
+                Some(Action::PageDown) => editor.page_down(),
                 Some(Action::Edit(key)) => {
                     editor.press(key);
                 }

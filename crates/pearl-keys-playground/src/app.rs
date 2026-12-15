@@ -9,6 +9,7 @@
 //! without one.
 
 use crate::terminal::Terminal;
+use crate::view;
 use pearl_clipboard::AnyClipboard;
 use pearl_emacs::Emacs;
 use pearl_text::{Buffer, Code, Command, Encoding, Key, Outcome, Plain};
@@ -103,6 +104,14 @@ impl Style {
     }
 }
 
+/// Where a vim `z` chord puts the caret's row on the screen.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum CaretRow {
+    Top,
+    Middle,
+    Bottom,
+}
+
 /// The whole playground. No terminal lives here.
 pub struct App {
     buffer: Buffer,
@@ -121,6 +130,18 @@ pub struct App {
     /// The columns the draft box was last drawn in. The pane draws through
     /// `&App`, so this is a cell; the next key reflows to it.
     draft_width: std::cell::Cell<usize>,
+    /// The first drawn row of the draft the box shows. Paging is a host
+    /// decision: the editors own the buffer, not a window into it (ADR 27).
+    top: usize,
+    /// The rows the box last had between its borders, including before the
+    /// first draw so a story can page without a terminal.
+    view_height: std::cell::Cell<usize>,
+    /// A vim `z` waiting for `t`, `z` or `b`. The editor has no `z` verb, so
+    /// the host can hold the prefix without hiding one of its keys.
+    pending_z: bool,
+    /// Where the last emacs `C-l` put the caret's row. Any other key drops
+    /// the cycle and lets the view follow the caret again.
+    recenter: Option<CaretRow>,
 }
 
 /// Build the draft for a style: banner, the words to practise on, then a
@@ -157,6 +178,10 @@ impl App {
             notice: None,
             terminal,
             draft_width: std::cell::Cell::new(80),
+            top: 0,
+            view_height: std::cell::Cell::new(20),
+            pending_z: false,
+            recenter: None,
         }
     }
 
@@ -246,6 +271,156 @@ impl App {
         self.draft_width.get()
     }
 
+    /// The rows the box can show, as measured by the last draw.
+    pub fn view_height(&self) -> usize {
+        self.view_height.get()
+    }
+
+    /// The first drawn row of the draft the box is showing.
+    pub fn view_top(&self) -> usize {
+        self.top
+    }
+
+    /// Set the page height from the box the screen drew. A story sets this
+    /// directly; the binary gets it from the pane on every frame.
+    pub fn set_view_height(&mut self, rows: usize) {
+        self.view_height.set(rows.max(1));
+        self.clamp_top();
+    }
+
+    /// How far the view can start before the end of the draft. Counting
+    /// wrapped rows is the host's job: the editors only hold characters.
+    pub fn max_top(&self) -> usize {
+        view::visual_rows(self.buffer.text(), self.reflow_width())
+            .saturating_sub(self.view_height.get())
+    }
+
+    fn clamp_top(&mut self) {
+        self.top = self.top.min(self.max_top());
+    }
+
+    /// Move the window by drawn rows. A positive step reads later lines; a
+    /// negative one reads back. The view stops at both ends of the draft.
+    pub fn page(&mut self, rows: isize) {
+        let next = (self.top as isize)
+            .saturating_add(rows)
+            .clamp(0, self.max_top() as isize);
+        self.top = next as usize;
+    }
+
+    /// Read one page forward, using the height the screen last drew.
+    pub fn page_down(&mut self) {
+        let step = self.view_height.get() as isize;
+        self.page(step);
+    }
+
+    /// Read one page back, using the height the screen last drew.
+    pub fn page_up(&mut self) {
+        let step = self.view_height.get() as isize;
+        self.page(-step);
+    }
+
+    /// Bring the caret back into the window after an edit. Paging itself
+    /// never does this: a person reading back must not be dragged to the
+    /// caret until they write again.
+    pub fn follow_caret(&mut self) {
+        let row = view::caret_row(&self.buffer, self.reflow_width());
+        let height = self.view_height.get();
+        if row < self.top {
+            self.top = row;
+        } else if row >= self.top.saturating_add(height) {
+            self.top = (row + 1).saturating_sub(height).min(self.max_top());
+        }
+        self.clamp_top();
+    }
+
+    /// Put the caret's drawn row at an edge of the window. Vim's `zz`, `zt`
+    /// and `zb` move no characters: they are a host's view of the same draft.
+    fn place_caret_row(&mut self, where_: CaretRow) {
+        let row = view::caret_row(&self.buffer, self.reflow_width());
+        let height = self.view_height.get();
+        let start = match where_ {
+            CaretRow::Top => row,
+            CaretRow::Middle => row.saturating_sub(height / 2),
+            CaretRow::Bottom => (row + 1).saturating_sub(height),
+        };
+        self.top = start.min(self.max_top());
+    }
+
+    /// A style's own paging key, answered here because no editor owns a
+    /// screen. Returns true when the key was consumed.
+    fn page_key(&mut self, key: Key) -> bool {
+        let height = self.view_height.get() as isize;
+        if self.style == Style::Vim
+            && matches!(
+                self.vim.mode(),
+                Mode::Normal | Mode::Visual | Mode::VisualLine
+            )
+        {
+            if self.pending_z {
+                self.pending_z = false;
+                let row = if bare(key, 'z') {
+                    Some(CaretRow::Middle)
+                } else if bare(key, 't') {
+                    Some(CaretRow::Top)
+                } else if bare(key, 'b') {
+                    Some(CaretRow::Bottom)
+                } else {
+                    None
+                };
+                if let Some(row) = row {
+                    self.place_caret_row(row);
+                    self.notice = Some(String::from("caret row placed"));
+                    return true;
+                }
+                self.notice = Some(String::from("z waits for z, t or b"));
+                return true;
+            }
+            if bare(key, 'z') {
+                self.pending_z = true;
+                return true;
+            }
+            let step = if ctrl(key, 'f') {
+                Some(height)
+            } else if ctrl(key, 'b') {
+                Some(-height)
+            } else if ctrl(key, 'd') {
+                Some((height / 2).max(1))
+            } else if ctrl(key, 'u') {
+                Some(-((height / 2).max(1)))
+            } else if ctrl(key, 'e') {
+                Some(1)
+            } else if ctrl(key, 'y') {
+                Some(-1)
+            } else {
+                None
+            };
+            if let Some(step) = step {
+                self.page(step);
+                self.notice = Some(String::from("draft scrolled"));
+                return true;
+            }
+        }
+        if self.style == Style::Emacs
+            && self.emacs.query().is_none()
+            && self.emacs.pending().is_none()
+        {
+            let step = if ctrl(key, 'v') {
+                Some(height)
+            } else if alt(key, 'v') {
+                Some(-height)
+            } else {
+                None
+            };
+            if let Some(step) = step {
+                self.page(step);
+                self.notice = Some(String::from("draft scrolled"));
+                return true;
+            }
+        }
+        false
+    }
+
     /// What width each editor currently holds, for a host that wants to
     /// check the two were told the same thing.
     pub fn editor_widths(&self) -> (usize, usize) {
@@ -317,6 +492,9 @@ impl App {
         self.plain = Plain::new();
         self.vim = Vim::default();
         self.emacs = Emacs::new();
+        self.top = 0;
+        self.pending_z = false;
+        self.recenter = None;
         self.notice = Some(format!("{} keys", self.style.name()));
     }
 
@@ -334,6 +512,9 @@ impl App {
         self.plain = Plain::new();
         self.vim = Vim::default();
         self.emacs = Emacs::new();
+        self.top = 0;
+        self.pending_z = false;
+        self.recenter = None;
         self.notice = Some(String::from("draft reset"));
     }
 
@@ -354,6 +535,13 @@ impl App {
     /// Hand one key to the live style. A host command is only reported:
     /// there is no task to submit and no form to leave in a playground.
     pub fn press(&mut self, key: Key) -> Outcome {
+        // A page key moves the host's window, not the editors' buffer. It is
+        // consumed here so the same letter can still mean something to a
+        // style that never asked to scroll.
+        if self.page_key(key) {
+            self.recenter = None;
+            return Outcome::Handled;
+        }
         let map = self.map();
         let command = map.on(key);
         self.prepare_clipboard_paste(command);
@@ -387,8 +575,28 @@ impl App {
             self.buffer.insert("\n");
             outcome = Outcome::Handled;
         }
-        if let Outcome::Host(command) = &outcome {
-            self.notice = Some(host_note(*command));
+        // A key that wrote or moved the caret owns the window again. Without
+        // this, Enter on the last visible row lands on a row nobody can see.
+        self.follow_caret();
+        match &outcome {
+            // The editor named the key; the box has the rows. One key walks
+            // the caret's row from the middle to the top and bottom, and a
+            // different key hands the view back to the caret.
+            Outcome::Host(Command::Recenter) => {
+                self.recenter = Some(match self.recenter {
+                    None | Some(CaretRow::Bottom) => CaretRow::Middle,
+                    Some(CaretRow::Middle) => CaretRow::Top,
+                    Some(CaretRow::Top) => CaretRow::Bottom,
+                });
+                self.place_caret_row(self.recenter.expect("a placement"));
+                self.notice = Some(String::from("caret row placed"));
+            }
+            _ => {
+                self.recenter = None;
+                if let Outcome::Host(command) = &outcome {
+                    self.notice = Some(host_note(*command));
+                }
+            }
         }
         if let (Some(board), Some(before)) = (&self.clipboard, before) {
             let words = self.yank_words();
@@ -415,11 +623,16 @@ impl App {
         };
         let detail = match self.style {
             Style::Plain => String::new(),
-            Style::Vim => self
-                .vim
-                .pending()
-                .map(|key| format!(" · pending {key}"))
-                .unwrap_or_default(),
+            Style::Vim => {
+                if self.pending_z {
+                    String::from(" · pending z")
+                } else {
+                    self.vim
+                        .pending()
+                        .map(|key| format!(" · pending {key}"))
+                        .unwrap_or_default()
+                }
+            }
             Style::Emacs => self
                 .emacs
                 .recording()
@@ -440,7 +653,14 @@ impl App {
             },
             None => String::new(),
         };
-        format!("{} · {editor}{detail}{query}", self.style.name())
+        // The host names the keys it took for its own view. Keeping them
+        // here leaves F1 as the editor's own key list, unchanged.
+        let page = match self.style {
+            Style::Plain => " · PgUp|PgDn page",
+            Style::Vim => " · C-f|C-b page",
+            Style::Emacs => " · C-v|M-v page · C-l place",
+        };
+        format!("{} · {editor}{detail}{query}{page}", self.style.name())
     }
 
     /// How many drawn rows the banner takes.
@@ -471,11 +691,30 @@ impl App {
 
     /// The keys the live style answers, in the order a hand meets them.
     pub fn keys(&self) -> Vec<(&'static str, &'static str)> {
-        match self.style {
+        let mut rows = match self.style {
             Style::Plain => pearl_text::plain_help(),
             Style::Vim => pearl_vim::help(),
             Style::Emacs => pearl_emacs::help(),
+        };
+        // In this playground C-v belongs to the host's page, while C-y is
+        // still the editor's yank. Say so instead of printing a key that
+        // would do something else.
+        if self.style == Style::Emacs {
+            rows = rows
+                .into_iter()
+                .map(|(keys, meaning)| {
+                    if keys == "C-c|C-S-x|C-v" {
+                        ("C-c|C-S-x|C-y", meaning)
+                    } else {
+                        (keys, meaning)
+                    }
+                })
+                .collect();
         }
+        // Host page keys live on the status line, not here: F1 is the
+        // editor's own list, and adding rows pushes its fixed page off a
+        // small terminal. The status line is the host's place to speak.
+        rows
     }
 }
 
@@ -483,6 +722,21 @@ impl Default for App {
     fn default() -> Self {
         Self::new()
     }
+}
+
+/// A bare letter: no control, alt or shift folded into it.
+fn bare(key: Key, c: char) -> bool {
+    key.code == Code::Char(c) && !key.ctrl && !key.alt && !key.shift
+}
+
+/// One control chord, with neither Alt nor Shift riding on it.
+fn ctrl(key: Key, c: char) -> bool {
+    key.code == Code::Char(c) && key.ctrl && !key.alt && !key.shift
+}
+
+/// One alt chord, with neither Ctrl nor Shift riding on it.
+fn alt(key: Key, c: char) -> bool {
+    key.code == Code::Char(c) && key.alt && !key.ctrl && !key.shift
 }
 
 /// What a host-owned command would have done. The playground does not carry

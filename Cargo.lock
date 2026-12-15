@@ -971,6 +971,7 @@ dependencies = [
  "pearl-text",
  "pearl-vim",
  "ratatui",
+ "unicode-width",
 ]
 
 [[package]]

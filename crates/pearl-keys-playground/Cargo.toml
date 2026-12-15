@@ -23,6 +23,7 @@ pearl-clipboard.workspace = true
 crossterm.workspace = true
 ratatui.workspace = true
 libc.workspace = true
+unicode-width.workspace = true
 
 [dev-dependencies]
 pearl-gwt.workspace = true

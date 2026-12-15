@@ -19,6 +19,10 @@ pub enum Action {
     Style,
     /// F3: put the sample draft back.
     Reset,
+    /// PageUp: read a page back in the host's view of the draft.
+    PageUp,
+    /// PageDown: read a page forward in the host's view of the draft.
+    PageDown,
     /// A key for the live editor.
     Edit(Key),
 }
@@ -54,6 +58,16 @@ pub fn decode(event: KeyEvent) -> Option<Action> {
         KeyCode::F(2) => return Some(Action::Style),
         KeyCode::F(3) => return Some(Action::Reset),
         _ => {}
+    }
+
+    // The editors' `Code` has no page keys: a page belongs to a screen.
+    // Plain terminals send these two, so the host keeps them for the view.
+    if !ctrl && !alt {
+        match event.code {
+            KeyCode::PageUp => return Some(Action::PageUp),
+            KeyCode::PageDown => return Some(Action::PageDown),
+            _ => {}
+        }
     }
 
     let code = match event.code {

@@ -15,6 +15,7 @@ use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::{Color, Modifier, Style, Style as UiStyle};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, BorderType, Borders, Clear, Padding, Paragraph, Wrap};
+use unicode_width::UnicodeWidthChar;
 
 /// How one character is drawn: as text, as the caret, or as part of a mark.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -78,6 +79,63 @@ pub fn lines(buffer: &Buffer) -> Vec<Line<'static>> {
     rows.into_iter().map(Line::from).collect()
 }
 
+/// How many drawn rows a draft takes once long lines wrap at `width`.
+///
+/// A break starts a new row; a character that would pass the right edge is
+/// carried to the next row instead. The host pages by these rows, not by
+/// newlines, so a long unwrapped sentence still scrolls a screen at a time.
+pub fn visual_rows(text: &str, width: usize) -> usize {
+    let width = width.max(1);
+    let mut rows = 1usize;
+    let mut column = 0usize;
+    for c in text.chars() {
+        if c == '\n' {
+            rows += 1;
+            column = 0;
+            continue;
+        }
+        let cells = c.width().unwrap_or(1).max(1);
+        if column > 0 && column + cells > width {
+            rows += 1;
+            column = 0;
+        }
+        column += cells;
+    }
+    rows
+}
+
+/// The drawn row the caret sits on, counting wrapped lines.
+///
+/// A caret at the end of a trailing break is on the empty row that break
+/// opened; one before a character that wraps is still on the old row, which
+/// is where the character will be drawn after it is typed.
+pub fn caret_row(buffer: &Buffer, width: usize) -> usize {
+    let width = width.max(1);
+    let caret = buffer.caret();
+    let mut row = 0usize;
+    let mut column = 0usize;
+    let mut at = 0usize;
+    for c in buffer.text().chars() {
+        if at == caret {
+            return row;
+        }
+        if c == '\n' {
+            row += 1;
+            column = 0;
+            at += 1;
+            continue;
+        }
+        let cells = c.width().unwrap_or(1).max(1);
+        if column > 0 && column + cells > width {
+            row += 1;
+            column = 0;
+        }
+        column += cells;
+        at += 1;
+    }
+    row
+}
+
 /// The terminal's own cursor shape for a caret. The editor names the shape,
 /// this only says what to ask the terminal for. Pure so a story can name it
 /// without a terminal. A terminal that cannot draw a shape keeps its own.
@@ -132,7 +190,7 @@ pub fn lines_with_hints(
 /// Draw the whole screen: header, the editing box, a fixed advice row and
 /// the status footer. The advice sits below the box, never inside it, so a
 /// long draft pushes the caret around without moving the terminal's note.
-pub fn draw(area: Rect, frame: &mut Frame, editor: &App) {
+pub fn draw(area: Rect, frame: &mut Frame, editor: &mut App) {
     let [top, middle, advice_area, bottom] = Layout::vertical([
         Constraint::Length(1),
         Constraint::Min(3),
@@ -144,6 +202,10 @@ pub fn draw(area: Rect, frame: &mut Frame, editor: &App) {
     // The draft box wraps at its inside width; tell the editors so a reflow
     // lands on the same columns the screen draws.
     editor.set_draft_width(middle.width as usize);
+    // The box spends one row on each border. The rows between are the page
+    // the host can show, and the rows the editors' own long lines wrap into.
+    editor.set_view_height(middle.height.saturating_sub(2) as usize);
+    editor.follow_caret();
 
     let style = editor.style().name();
     let header = Line::from(vec![
@@ -166,6 +228,7 @@ pub fn draw(area: Rect, frame: &mut Frame, editor: &App) {
         banner_tint(editor.style()),
     ))
     .wrap(Wrap { trim: false })
+    .scroll((editor.view_top() as u16, 0))
     .block(
         Block::default()
             .borders(Borders::ALL)

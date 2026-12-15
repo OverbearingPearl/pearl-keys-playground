@@ -19,6 +19,31 @@ reads as something to type over.
 | `F3` | reset the draft and all three editors |
 | `Ctrl-Q` | leave |
 
+## Reading a draft taller than the box
+
+Scrolling is the host's job; none of the three editors owns a screen. The
+page keys follow the hand's style:
+
+| Style | Page back | Page forward | Other view keys |
+| --- | --- | --- | --- |
+| plain | `PgUp` | `PgDn` | — |
+| vim | `C-b` | `C-f` | `C-u`/`C-d` half page, `C-y`/`C-e` one row, `zz`/`zt`/`zb` place the caret's row, `PgUp`/`PgDn` page |
+| emacs | `M-v` | `C-v` | `PgUp`/`PgDn` page, `C-l` place the caret's row |
+
+Paging moves the view, not the caret; the next key that writes or moves the
+caret brings it back into sight. That is why `Enter` on the last visible row
+still shows a new line: the window follows the caret. The status line names
+each style's page keys, and `F1` stays the editor's own key list. In emacs
+`C-v` pages this playground, so paste is `C-y` here; `pearl-emacs` itself still
+binds `C-v` to yank.
+
+Emacs's `C-l` is the one view key the editor names itself: `pearl-emacs`
+returns `Command::Recenter` without touching the words. The first press puts
+the caret's row in the middle, the next at the top, the next at the bottom,
+and any other key hands the view back to the caret. Its numeric argument —
+`C-u` alone for four, repeated `C-u` to multiply, or digits to say the count —
+still belongs to the editor and repeats the next command, not the view.
+
 Every other key goes to the live editor. The status line names the style, vim's
 mode, a pending key, a recording, and a search or substitution while one is
 being typed. The caret is drawn in reverse video; a mark is underlined.
