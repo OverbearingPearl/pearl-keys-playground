@@ -44,9 +44,9 @@ and any other key hands the view back to the caret. Its numeric argument —
 `C-u` alone for four, repeated `C-u` to multiply, or digits to say the count —
 still belongs to the editor and repeats the next command, not the view.
 
-Emacs's  and  go to the start and end of the draft; with a numeric
-argument they take a fraction of the draft instead ( stops six tenths
-in,  at nine tenths).
+Emacs's `M-<` and `M->` go to the start and end of the draft; with a numeric
+argument they take a fraction of the draft instead (`C-u M->` stops six tenths
+in, `C-u 1 M->` at nine tenths).
 
 Every other key goes to the live editor. The status line names the style, vim's
 mode, a pending key, a recording, and a search or substitution while one is
