@@ -20,9 +20,9 @@ pearl-text.workspace = true
 pearl-vim.workspace = true
 pearl-emacs.workspace = true
 pearl-clipboard.workspace = true
+pearl-terminal.workspace = true
 crossterm.workspace = true
 ratatui.workspace = true
-libc.workspace = true
 unicode-width.workspace = true
 
 [dev-dependencies]

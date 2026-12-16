@@ -4,30 +4,22 @@
 //! The editors own the keys, `pearl-text` owns the buffer, `view` owns the
 //! screen, and this file owns the few keys no editor can have: F1 for help,
 //! F2 to switch styles, F3 to reset the draft and Ctrl-Q to leave. The
-//! terminal is probed before the event loop starts, and the answer decides
-//! both the key encoding and the advice printed below the editing box.
+//! terminal lease, the startup probe and the event-driven wait are the
+//! family's, shared with pearl-agent through `pearl-terminal`; the loop here
+//! draws once per event and parks in the terminal's reader when nothing is
+//! happening, so an idle playground costs no frames.
 
-use std::io::{self, stdout};
-use std::time::Duration;
+use std::io;
 
-use crossterm::cursor::SetCursorStyle;
-use crossterm::event::{
-    self, DisableBracketedPaste, EnableBracketedPaste, Event, KeyboardEnhancementFlags,
-    PopKeyboardEnhancementFlags, PushKeyboardEnhancementFlags,
-};
 use crossterm::execute;
-use crossterm::terminal::{
-    EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode,
-};
-use keys::Action;
 use pearl_clipboard::SystemClipboard;
 use pearl_keys_playground::app::App;
 use pearl_keys_playground::cli;
-use pearl_keys_playground::keys;
+use pearl_keys_playground::keys::{self, Action};
 use pearl_keys_playground::terminal;
 use pearl_keys_playground::view;
-use pearl_text::Encoding;
-use ratatui::Terminal;
+use pearl_terminal::{Enter, Event, Runtime, Screen};
+use ratatui::Terminal as RatatuiTerminal;
 use ratatui::backend::CrosstermBackend;
 
 fn main() -> io::Result<()> {
@@ -37,45 +29,37 @@ fn main() -> io::Result<()> {
         println!("{}", cli::version_line());
         return Ok(());
     }
-    enable_raw_mode()?;
-    let mut out = stdout();
-    execute!(out, EnterAlternateScreen, EnableBracketedPaste)?;
-    // Probe before the first event poll: crossterm's reader thread would
+    // Raw mode is on before the probe: the replies must not be echoed or
+    // line-buffered by the tty. The guard hands raw mode, the alternate
+    // buffer, paste and the keyboard flags back on every way out.
+    let mut screen = Screen::enter(io::stdout(), Enter { mouse: false })?;
+    // Probe before the runtime exists: crossterm's reader thread would
     // otherwise eat the replies. The result decides both the key encoding
     // and the advice printed under each banner.
     let info = terminal::probe();
-    let enhanced = info.encoding() == Encoding::Enhanced;
-    if enhanced {
-        execute!(
-            out,
-            PushKeyboardEnhancementFlags(
-                KeyboardEnhancementFlags::DISAMBIGUATE_ESCAPE_CODES
-                    | KeyboardEnhancementFlags::REPORT_EVENT_TYPES
-                    | KeyboardEnhancementFlags::REPORT_ALTERNATE_KEYS
-            )
-        )?;
-    }
-    let mut screen = Terminal::new(CrosstermBackend::new(out))?;
+    screen.enhance(info.encoding());
+    let mut terminal = RatatuiTerminal::new(CrosstermBackend::new(io::stdout()))?;
     let mut editor = App::with_terminal(info).with_clipboard(std::sync::Arc::new(SystemClipboard));
+    let mut runtime = Runtime::new();
 
-    let result = run(&mut screen, &mut editor);
+    let result = run(&mut terminal, &mut editor, &mut runtime);
 
-    disable_raw_mode()?;
-    if enhanced {
-        execute!(screen.backend_mut(), PopKeyboardEnhancementFlags)?;
-    }
-    execute!(
-        screen.backend_mut(),
-        DisableBracketedPaste,
-        SetCursorStyle::DefaultUserShape,
-        LeaveAlternateScreen
-    )?;
-    screen.show_cursor()?;
+    screen.hand_back();
+    pearl_terminal::screen::leave_cursor_shape(&mut io::stdout());
+    terminal.show_cursor()?;
     result
 }
 
 /// The event loop, separated from setup so the screen is always put back.
-fn run(terminal: &mut Terminal<CrosstermBackend<io::Stdout>>, editor: &mut App) -> io::Result<()> {
+///
+/// One frame per event; between events the thread sleeps in `Runtime::next`.
+/// Nothing moves on this screen while no key is pressed, so no tick is asked
+/// for and an idle playground draws nothing at all.
+fn run(
+    terminal: &mut RatatuiTerminal<CrosstermBackend<io::Stdout>>,
+    editor: &mut App,
+    runtime: &mut Runtime,
+) -> io::Result<()> {
     loop {
         terminal.draw(|frame| view::draw(frame.area(), frame, editor))?;
         // The frame placed a real cursor on the caret and left the fake
@@ -91,10 +75,7 @@ fn run(terminal: &mut Terminal<CrosstermBackend<io::Stdout>>, editor: &mut App) 
                 view::cursor_style(editor.caret_shape())
             )?;
         }
-        if !event::poll(Duration::from_millis(50))? {
-            continue;
-        }
-        match event::read()? {
+        match runtime.next()? {
             Event::Key(event) => match keys::decode(event) {
                 Some(Action::Quit) => return Ok(()),
                 Some(Action::Help) => editor.toggle_help(),

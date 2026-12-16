@@ -8,11 +8,11 @@
 //! terminal itself is in `main`; everything here can be driven by a story
 //! without one.
 
-use crate::terminal::Terminal;
+use crate::terminal::{Encoding, Terminal};
 use crate::view;
 use pearl_clipboard::AnyClipboard;
 use pearl_emacs::Emacs;
-use pearl_text::{Buffer, Code, Command, Encoding, Key, Outcome, Plain};
+use pearl_text::{Buffer, Code, Command, Key, Outcome, Plain};
 use pearl_vim::{CursorShape, Mode, Register, Vim};
 
 /// Words to try under the plain banner. Plain types without a mode, but it

@@ -10,9 +10,9 @@ use pearl_gwt::gwt;
 use pearl_keys_playground::app::{App, Style};
 use pearl_keys_playground::cli;
 use pearl_keys_playground::keys::{Action, decode};
-use pearl_keys_playground::terminal::{self, Terminal};
+use pearl_keys_playground::terminal::{self, Encoding, Terminal};
 use pearl_keys_playground::view;
-use pearl_text::{Code, Encoding, Key, Outcome};
+use pearl_text::{Code, Key, Outcome};
 
 /// Press a character in the live style.
 fn type_key(editor: &mut App, c: char) -> Outcome {

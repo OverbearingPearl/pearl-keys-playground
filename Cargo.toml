@@ -18,8 +18,8 @@ pearl-clipboard = { git = "https://github.com/OverbearingPearl/pearl-clipboard.g
 pearl-gwt = { git = "https://github.com/OverbearingPearl/pearl-gwt.git", version = "0.1.0" }
 crossterm = "0.29"
 ratatui = "0.30"
-libc = "0.2"
 unicode-width = "0.2"
+pearl-terminal = { git = "https://github.com/OverbearingPearl/pearl-terminal.git", rev = "cac6215a2dc232cbe2fffde589b1b01cd6d35c97", version = "0.1.0" }
 
 [profile.dev.package."*"]
 debug = 0
