@@ -800,8 +800,8 @@ source = "git+https://github.com/OverbearingPearl/pearl-clipboard.git?rev=7b765d
 
 [[package]]
 name = "pearl-emacs"
-version = "0.2.5"
-source = "git+https://github.com/OverbearingPearl/pearl-emacs.git?rev=90f4b571af632339483c6ee15c219de6fbbe3a40#90f4b571af632339483c6ee15c219de6fbbe3a40"
+version = "0.2.6"
+source = "git+https://github.com/OverbearingPearl/pearl-emacs.git?rev=233525943c87be467d51a21803e8873711695aae#233525943c87be467d51a21803e8873711695aae"
 dependencies = [
  "pearl-text",
  "unicode-width",
@@ -826,7 +826,7 @@ dependencies = [
 
 [[package]]
 name = "pearl-keys-playground"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "crossterm",
  "libc",
