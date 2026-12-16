@@ -3,7 +3,7 @@ resolver = "2"
 members = ["crates/*"]
 
 [workspace.package]
-version = "0.1.8"
+version = "0.1.9"
 edition = "2024"
 rust-version = "1.89"
 license = "MIT"
@@ -14,7 +14,7 @@ authors = ["OverbearingPearl"]
 pearl-text = { git = "https://github.com/OverbearingPearl/pearl-text.git", version = "0.1.4" }
 pearl-vim = { git = "https://github.com/OverbearingPearl/pearl-vim.git", rev = "b98e90ba4bae3bf5e65a47e716a17249174ba2d4", version = "0.2.3" }
 pearl-emacs = { git = "https://github.com/OverbearingPearl/pearl-emacs.git", rev = "90f4b571af632339483c6ee15c219de6fbbe3a40", version = "0.2.5" }
-pearl-clipboard = "0.3.9"
+pearl-clipboard = { git = "https://github.com/OverbearingPearl/pearl-clipboard.git", rev = "7b765d85c0c77b900317002ba2b17e06ac6fd551", version = "0.7.0" }
 pearl-gwt = { git = "https://github.com/OverbearingPearl/pearl-gwt.git", version = "0.1.0" }
 crossterm = "0.29"
 ratatui = "0.30"

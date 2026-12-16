@@ -7,8 +7,8 @@
 
 # The Rust floor belongs to the suite, not to this file: a crate that declares
 # an older rust-version than the suite runs on fails the check rather than
-# lowering the floor. pearl-clipboard 0.3.1 and its pearl-image dependency
-# need 1.89, so the promise here is raised to match what the lockfile builds.
+# lowering the floor. The clipboard and editor crates need 1.89, so the promise
+# here is raised to match what the lockfile builds.
 msrv = "1.89"
 
 # Where the suite looks for crates, when the layout is not the default.
