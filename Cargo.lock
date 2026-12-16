@@ -891,7 +891,7 @@ dependencies = [
 
 [[package]]
 name = "pearl-keys-playground"
-version = "0.1.11"
+version = "0.1.12"
 dependencies = [
  "crossterm",
  "pearl-clipboard",
@@ -907,7 +907,7 @@ dependencies = [
 [[package]]
 name = "pearl-terminal"
 version = "0.1.0"
-source = "git+https://github.com/OverbearingPearl/pearl-terminal.git?rev=cac6215a2dc232cbe2fffde589b1b01cd6d35c97#cac6215a2dc232cbe2fffde589b1b01cd6d35c97"
+source = "git+https://github.com/OverbearingPearl/pearl-terminal.git?rev=5fa8866a12a688032d4006b50aaed5af53461fdc#5fa8866a12a688032d4006b50aaed5af53461fdc"
 dependencies = [
  "crossterm",
  "futures",
