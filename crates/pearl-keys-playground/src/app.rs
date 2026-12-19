@@ -433,6 +433,44 @@ impl App {
     }
 
     /// The text being edited, for the screen and for stories.
+    /// The selection shape the live style draws: a block is rows and columns,
+    /// not one linear range.
+    pub fn selection_shape(&self) -> pearl_vim::SelectionShape {
+        match self.style {
+            Style::Vim => self.vim.selection_shape(&self.buffer),
+            Style::Plain | Style::Emacs => match self.buffer.selection() {
+                Some((from, to)) => pearl_vim::SelectionShape::Characters { from, to },
+                None => pearl_vim::SelectionShape::None,
+            },
+        }
+    }
+
+    /// Every match of the live query, for the surface to draw.
+    pub fn query_matches(&self) -> Vec<(usize, usize)> {
+        match self.style {
+            Style::Plain => Vec::new(),
+            Style::Vim => self.vim.query_matches(&self.buffer),
+            Style::Emacs => self.emacs.query_matches(&self.buffer),
+        }
+    }
+
+    pub fn query_error(&self) -> Option<String> {
+        match self.style {
+            Style::Plain => None,
+            Style::Vim => self.vim.query_error(),
+            Style::Emacs => self.emacs.query_error(),
+        }
+    }
+
+    /// The half-typed Ex line or rectangle prompt, for the status row.
+    pub fn line_input(&self) -> Option<String> {
+        match self.style {
+            Style::Vim => self.vim.ex_input(),
+            Style::Emacs => self.emacs.rect_input(),
+            Style::Plain => None,
+        }
+    }
+
     pub fn buffer(&self) -> &Buffer {
         &self.buffer
     }
@@ -624,7 +662,9 @@ impl App {
         let detail = match self.style {
             Style::Plain => String::new(),
             Style::Vim => {
-                if self.pending_z {
+                if let Some(line) = self.line_input() {
+                    format!(" · {line}")
+                } else if self.pending_z {
                     String::from(" · pending z")
                 } else {
                     self.vim
@@ -637,6 +677,7 @@ impl App {
                 .emacs
                 .recording()
                 .map(|key| format!(" · recording {key}"))
+                .or_else(|| self.line_input().map(|line| format!(" · {line}")))
                 .unwrap_or_default(),
         };
         let query = match self.style {
@@ -645,13 +686,40 @@ impl App {
             Style::Emacs => self.emacs.query(),
         };
         let query = match query {
-            Some(query) => match query.replacement() {
-                Some(replacement) => {
-                    format!(" · {} {}/{}", query.prompt(), query.text(), replacement)
+            Some(query) => {
+                let mut said = match query.replacement() {
+                    Some(replacement) => {
+                        format!(" · {} {}/{}", query.prompt(), query.text(), replacement)
+                    }
+                    None => format!(" · {} {}", query.prompt(), query.text()),
+                };
+                if !query.flags().is_empty() {
+                    said.push('/');
+                    said.push_str(query.flags());
                 }
-                None => format!(" · {} {}", query.prompt(), query.text()),
+                let matches = self.query_matches();
+                if !matches.is_empty() {
+                    let at = self
+                        .buffer
+                        .selection()
+                        .map(|(from, _)| from)
+                        .unwrap_or(self.buffer.caret());
+                    let index = matches
+                        .iter()
+                        .position(|(from, _)| *from == at)
+                        .map(|found| found + 1)
+                        .unwrap_or(1);
+                    said.push_str(&format!(" [{index}/{}]", matches.len()));
+                }
+                if self.query_error().is_some() {
+                    said.push_str(" (bad pattern)");
+                }
+                said
+            }
+            None => match self.query_error() {
+                Some(_) => String::from(" · (bad pattern)"),
+                None => String::new(),
             },
-            None => String::new(),
         };
         // The host names the keys it took for its own view. Keeping them
         // here leaves F1 as the editor's own key list, unchanged.

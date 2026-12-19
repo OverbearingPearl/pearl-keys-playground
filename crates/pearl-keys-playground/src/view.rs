@@ -9,7 +9,7 @@
 use crate::app::{App, Style as EditorStyle};
 use crossterm::cursor::SetCursorStyle;
 use pearl_text::Buffer;
-use pearl_vim::CursorShape;
+use pearl_vim::{CursorShape, SelectionShape};
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::{Color, Modifier, Style, Style as UiStyle};
@@ -38,10 +38,21 @@ fn style(mark: Mark) -> Style {
 /// Split the buffer into styled lines. A trailing break produces an empty
 /// last line, so the caret can sit after the final newline and still be seen.
 pub fn lines(buffer: &Buffer) -> Vec<Line<'static>> {
+    lines_marked(buffer, SelectionShape::None, &[])
+}
+
+/// The same lines with the editor's own selection shape and search matches.
+pub fn lines_marked(
+    buffer: &Buffer,
+    shape: SelectionShape,
+    found: &[(usize, usize)],
+) -> Vec<Line<'static>> {
     let selection = buffer.selection();
     let caret = buffer.caret();
     let mut rows: Vec<Vec<Span<'static>>> = vec![Vec::new()];
     let mut at = 0usize;
+    let mut line = 0usize;
+    let mut column = 0usize;
 
     for c in buffer.text().chars() {
         if c == '\n' {
@@ -54,11 +65,28 @@ pub fn lines(buffer: &Buffer) -> Vec<Line<'static>> {
             }
             rows.push(Vec::new());
             at += 1;
+            line += 1;
+            column = 0;
             continue;
         }
+        let marked = match shape {
+            SelectionShape::Characters { from, to } | SelectionShape::Lines { from, to } => {
+                at >= from && at < to
+            }
+            SelectionShape::Block {
+                first_line,
+                last_line,
+                first_column,
+                last_column,
+            } => {
+                (first_line..=last_line).contains(&line)
+                    && (first_column..=last_column).contains(&column)
+            }
+            _ => selection.is_some_and(|(from, to)| at >= from && at < to),
+        } || found.iter().any(|(from, to)| at >= *from && at < *to);
         let mark = if at == caret {
             Mark::Caret
-        } else if selection.is_some_and(|(from, to)| at >= from && at < to) {
+        } else if marked {
             Mark::Selected
         } else {
             Mark::Plain
@@ -67,6 +95,7 @@ pub fn lines(buffer: &Buffer) -> Vec<Line<'static>> {
             .unwrap()
             .push(Span::styled(c.to_string(), style(mark)));
         at += 1;
+        column += 1;
     }
 
     // A caret at the very end has no character of its own to reverse.
@@ -173,7 +202,25 @@ pub fn lines_with_hints(
     hint_rows: usize,
     tint: Color,
 ) -> Vec<Line<'static>> {
-    let mut rows = lines(buffer);
+    lines_with_hints_marked(
+        buffer,
+        SelectionShape::None,
+        &[],
+        banner_rows,
+        hint_rows,
+        tint,
+    )
+}
+
+pub fn lines_with_hints_marked(
+    buffer: &Buffer,
+    shape: SelectionShape,
+    found: &[(usize, usize)],
+    banner_rows: usize,
+    hint_rows: usize,
+    tint: Color,
+) -> Vec<Line<'static>> {
+    let mut rows = lines_marked(buffer, shape, found);
     for row in rows.iter_mut().take(banner_rows) {
         for span in row.spans.iter_mut() {
             span.style = span.style.fg(tint).add_modifier(Modifier::BOLD);
@@ -221,8 +268,11 @@ pub fn draw(area: Rect, frame: &mut Frame, editor: &mut App) {
     ]);
     frame.render_widget(Paragraph::new(header), top);
 
-    let draft = Paragraph::new(lines_with_hints(
+    let matches = editor.query_matches();
+    let draft = Paragraph::new(lines_with_hints_marked(
         editor.buffer(),
+        editor.selection_shape(),
+        &matches,
         editor.banner_rows(),
         editor.hint_rows(),
         banner_tint(editor.style()),
@@ -297,7 +347,7 @@ fn place_caret(frame: &mut Frame, area: Rect) {
 }
 
 /// The narrowest a help column may get before splitting stops being useful.
-const HELP_COLUMN_MIN: usize = 22;
+const HELP_COLUMN_MIN: usize = 28;
 /// One blank cell between help columns.
 const HELP_GUTTER: usize = 1;
 
@@ -321,7 +371,7 @@ fn help_columns(lines: &[Line<'static>], inner: Rect) -> usize {
         ((width + HELP_GUTTER) / (HELP_COLUMN_MIN + HELP_GUTTER)).clamp(1, lines.len());
     let mut best = (1usize, usize::MAX);
 
-    for columns in 1..=max_columns {
+    for columns in (1..=max_columns).rev() {
         let column_width = (width - (columns - 1) * HELP_GUTTER) / columns;
         if column_width == 0 {
             break;
