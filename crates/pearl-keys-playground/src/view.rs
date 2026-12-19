@@ -268,7 +268,7 @@ pub fn draw(area: Rect, frame: &mut Frame, editor: &mut App) {
     ]);
     frame.render_widget(Paragraph::new(header), top);
 
-    let matches = editor.query_matches();
+    let matches = editor.search_matches();
     let draft = Paragraph::new(lines_with_hints_marked(
         editor.buffer(),
         editor.selection_shape(),

@@ -454,6 +454,16 @@ impl App {
         }
     }
 
+    /// The matches the surface paints, including a confirmed search while
+    /// highlighting is on.
+    pub fn search_matches(&self) -> Vec<(usize, usize)> {
+        match self.style {
+            Style::Plain => Vec::new(),
+            Style::Vim => self.vim.search_matches(&self.buffer),
+            Style::Emacs => self.emacs.search_matches(&self.buffer),
+        }
+    }
+
     pub fn query_error(&self) -> Option<String> {
         match self.style {
             Style::Plain => None,
@@ -664,6 +674,8 @@ impl App {
             Style::Vim => {
                 if let Some(line) = self.line_input() {
                     format!(" · {line}")
+                } else if let Some(completion) = self.vim.completion_says() {
+                    format!(" · {completion}")
                 } else if self.pending_z {
                     String::from(" · pending z")
                 } else {
