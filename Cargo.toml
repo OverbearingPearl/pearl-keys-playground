@@ -12,8 +12,8 @@ authors = ["OverbearingPearl"]
 
 [workspace.dependencies]
 pearl-text = { git = "https://github.com/OverbearingPearl/pearl-text.git", version = "0.1.4" }
-pearl-vim = { git = "https://github.com/OverbearingPearl/pearl-vim.git", rev = "215e3f5edd7cf9fb6c15d37bba347c8a244d3c18", version = "0.2.3" }
-pearl-emacs = { git = "https://github.com/OverbearingPearl/pearl-emacs.git", rev = "379f79d636cdf8bd3a978ee8a6393163a18bc04a", version = "0.2.6" }
+pearl-vim = { git = "https://github.com/OverbearingPearl/pearl-vim.git", rev = "f938253e92a1bb087850f40daa3a65f76979481f", version = "0.2.3" }
+pearl-emacs = { git = "https://github.com/OverbearingPearl/pearl-emacs.git", rev = "ffa1cd242fbdb555fc210f1d50ca48d1a7e689b8", version = "0.2.6" }
 pearl-clipboard = { git = "https://github.com/OverbearingPearl/pearl-clipboard.git", rev = "7b765d85c0c77b900317002ba2b17e06ac6fd551", version = "0.7.0" }
 pearl-gwt = { git = "https://github.com/OverbearingPearl/pearl-gwt.git", version = "0.1.0" }
 crossterm = "0.29"
