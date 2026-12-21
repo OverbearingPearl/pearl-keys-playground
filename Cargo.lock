@@ -899,6 +899,7 @@ dependencies = [
  "pearl-gwt",
  "pearl-terminal",
  "pearl-text",
+ "pearl-tui",
  "pearl-vim",
  "ratatui",
  "unicode-width",
@@ -918,6 +919,16 @@ dependencies = [
 name = "pearl-text"
 version = "0.1.5"
 source = "git+https://github.com/OverbearingPearl/pearl-text.git#ba53ade13f135a27cd541048cc3a87e3389ef516"
+
+[[package]]
+name = "pearl-tui"
+version = "0.1.0"
+dependencies = [
+ "crossterm",
+ "pearl-terminal",
+ "ratatui",
+ "unicode-width",
+]
 
 [[package]]
 name = "pearl-vim"

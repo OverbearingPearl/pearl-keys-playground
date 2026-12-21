@@ -11,16 +11,15 @@
 
 use std::io;
 
-use crossterm::execute;
+use crossterm::cursor::SetCursorStyle;
+use crossterm::event::KeyEvent;
 use pearl_clipboard::SystemClipboard;
 use pearl_keys_playground::app::App;
 use pearl_keys_playground::cli;
 use pearl_keys_playground::keys::{self, Action};
 use pearl_keys_playground::terminal;
 use pearl_keys_playground::view;
-use pearl_terminal::{Enter, Event, Runtime, Screen};
-use ratatui::Terminal as RatatuiTerminal;
-use ratatui::backend::CrosstermBackend;
+use pearl_tui::{Host, RunConfig};
 
 fn main() -> io::Result<()> {
     // Answer before the terminal is touched: a version line needs no screen
@@ -29,78 +28,76 @@ fn main() -> io::Result<()> {
         println!("{}", cli::version_line());
         return Ok(());
     }
-    // Raw mode is on before the probe: the replies must not be echoed or
-    // line-buffered by the tty. The guard hands raw mode, the alternate
-    // buffer, paste and the keyboard flags back on every way out.
-    let mut screen = Screen::enter(io::stdout(), Enter { mouse: false })?;
-    // Probe before the runtime exists: crossterm's reader thread would
-    // otherwise eat the replies. The result decides both the key encoding
-    // and the advice printed under each banner.
-    let info = terminal::probe();
-    screen.enhance(info.encoding());
-    let mut terminal = RatatuiTerminal::new(CrosstermBackend::new(io::stdout()))?;
-    let mut editor = App::with_terminal(info).with_clipboard(std::sync::Arc::new(SystemClipboard));
-    let mut runtime = Runtime::new();
-
-    let result = run(&mut terminal, &mut editor, &mut runtime);
-
-    screen.hand_back();
-    pearl_terminal::screen::leave_cursor_shape(&mut io::stdout());
-    terminal.show_cursor()?;
-    result
+    // The probe needs raw mode, which the generic host enters for us; the
+    // terminal name decides the key encoding and the advice under each banner.
+    let mut screen_app = Playground::new();
+    pearl_tui::run(&mut screen_app, RunConfig { mouse: false })
 }
 
-/// The event loop, separated from setup so the screen is always put back.
-///
-/// One frame per event; between events the thread sleeps in `Runtime::next`.
-/// Nothing moves on this screen while no key is pressed, so no tick is asked
-/// for and an idle playground draws nothing at all.
-fn run(
-    terminal: &mut RatatuiTerminal<CrosstermBackend<io::Stdout>>,
-    editor: &mut App,
-    runtime: &mut Runtime,
-) -> io::Result<()> {
-    loop {
-        terminal.draw(|frame| view::draw(frame.area(), frame, editor))?;
-        // The frame placed a real cursor on the caret and left the fake
-        // reversed cell unpainted. Ask the terminal for the shape the live
-        // editor named; a hand in Normal sees a block, one writing sees a
-        // bar. The help page places no cursor, so none is shown there.
-        if editor.help() {
-            terminal.hide_cursor()?;
-        } else {
-            terminal.show_cursor()?;
-            execute!(
-                terminal.backend_mut(),
-                view::cursor_style(editor.caret_shape())
-            )?;
+/// The playground as the generic host loop sees it: a frame, a decoded key,
+/// and a terminal hold between frames.
+struct Playground {
+    editor: App,
+    quit: bool,
+    clean: bool,
+}
+
+impl Playground {
+    fn new() -> Self {
+        let editor =
+            App::with_terminal(terminal::probe()).with_clipboard(std::sync::Arc::new(SystemClipboard));
+        Self {
+            editor,
+            quit: false,
+            clean: false,
         }
-        match runtime.next()? {
-            Event::Key(event) => match keys::decode(event) {
-                Some(Action::Quit) => return Ok(()),
-                Some(Action::Help) => editor.toggle_help(),
-                Some(Action::Style) => {
-                    editor.toggle_style();
-                    terminal.clear()?;
-                }
-                Some(Action::Reset) => {
-                    editor.reset();
-                    terminal.clear()?;
-                }
-                Some(Action::PageUp) => editor.page_up(),
-                Some(Action::PageDown) => editor.page_down(),
-                Some(Action::Edit(key)) => {
-                    editor.press(key);
-                }
-                None => {}
-            },
-            // A paste is text, not a burst of keys. The terminal owns the
-            // selection and sends it whole once bracketed paste is on.
-            Event::Paste(text) => editor.paste(&text),
-            // The glass changed size. Report it before a key can arrive, so a
-            // reflow folds to the width on screen and not the one that left.
-            Event::Resize(columns, _) => editor.set_draft_width(columns as usize),
-            _ => {}
+    }
+}
+
+impl Host for Playground {
+    fn draw(&mut self, frame: &mut ratatui::Frame) {
+        view::draw(frame.area(), frame, &mut self.editor);
+    }
+
+    fn key(&mut self, event: KeyEvent) {
+        match keys::decode(event) {
+            Some(Action::Quit) => {
+                self.quit = true;
+            }
+            Some(Action::Help) => { self.editor.toggle_help(); }
+            Some(Action::Style) => {
+                self.editor.toggle_style();
+                self.clean = true;
+            }
+            Some(Action::Reset) => {
+                self.editor.reset();
+                self.clean = true;
+            }
+            Some(Action::PageUp) => { self.editor.page_up(); }
+            Some(Action::PageDown) => { self.editor.page_down(); }
+            Some(Action::Edit(key)) => { self.editor.press(key); }
+            None => {}
         }
+    }
+
+    fn paste(&mut self, text: String) {
+        self.editor.paste(&text);
+    }
+
+    fn resized(&mut self, columns: u16, _rows: u16) {
+        self.editor.set_draft_width(columns as usize);
+    }
+
+    fn caret(&self) -> Option<SetCursorStyle> {
+        // The help page places no cursor, so none is shown there.
+        (!self.editor.help()).then(|| view::cursor_style(self.editor.caret_shape()))
+    }
+
+    fn redraw(&mut self) -> bool {
+        std::mem::take(&mut self.clean)
+    }
+
+    fn quitting(&self) -> bool {
+        self.quit
     }
 }
