@@ -44,8 +44,8 @@ struct Playground {
 
 impl Playground {
     fn new() -> Self {
-        let editor =
-            App::with_terminal(terminal::probe()).with_clipboard(std::sync::Arc::new(SystemClipboard));
+        let editor = App::with_terminal(terminal::probe())
+            .with_clipboard(std::sync::Arc::new(SystemClipboard));
         Self {
             editor,
             quit: false,
@@ -64,7 +64,9 @@ impl Host for Playground {
             Some(Action::Quit) => {
                 self.quit = true;
             }
-            Some(Action::Help) => { self.editor.toggle_help(); }
+            Some(Action::Help) => {
+                self.editor.toggle_help();
+            }
             Some(Action::Style) => {
                 self.editor.toggle_style();
                 self.clean = true;
@@ -73,9 +75,15 @@ impl Host for Playground {
                 self.editor.reset();
                 self.clean = true;
             }
-            Some(Action::PageUp) => { self.editor.page_up(); }
-            Some(Action::PageDown) => { self.editor.page_down(); }
-            Some(Action::Edit(key)) => { self.editor.press(key); }
+            Some(Action::PageUp) => {
+                self.editor.page_up();
+            }
+            Some(Action::PageDown) => {
+                self.editor.page_down();
+            }
+            Some(Action::Edit(key)) => {
+                self.editor.press(key);
+            }
             None => {}
         }
     }
