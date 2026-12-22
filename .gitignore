@@ -22,3 +22,9 @@ lcov.info
 
 # Cargo check target cache
 .cargo-check-target/
+pearl-log.jsonl
+pearl-log.before-fresh.*.jsonl
+pearl-log.lock
+pearl-state.jsonl
+pearl-*.jsonl.idx
+pearl-*.jsonl.state
