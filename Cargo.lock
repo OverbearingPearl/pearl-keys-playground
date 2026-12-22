@@ -923,6 +923,7 @@ source = "git+https://github.com/OverbearingPearl/pearl-text.git#3a1aa16145bad31
 [[package]]
 name = "pearl-tui"
 version = "0.13.0"
+source = "git+https://github.com/OverbearingPearl/pearl-tui.git?rev=6a4b2fdea9a60a3e9b3c7444af9795aa8038c9fc#6a4b2fdea9a60a3e9b3c7444af9795aa8038c9fc"
 dependencies = [
  "crossterm",
  "pearl-terminal",
