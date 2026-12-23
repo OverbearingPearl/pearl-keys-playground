@@ -1,10 +1,13 @@
 # Terminal support
 
-At startup the playground sends three short queries to the tty: XTVERSION for
-the terminal's name, the kitty keyboard flags for its key encoding, and a
-device-attribute query as a fence. It reads the answers before starting
-crossterm's event thread, so a terminal that stays silent costs 600 ms and
-nothing else. `TERM_PROGRAM` is the fallback for the name.
+The probe belongs to the shared host loop (`pearl_tui::run`), which enters raw
+mode and the alternate screen first and then sends the three queries to the
+tty: XTVERSION for the terminal's name, the kitty keyboard flags for its key
+encoding, and a device-attribute query as a fence. A terminal that stays
+silent costs 600 ms and nothing else. Asking before raw mode would echo the
+queries and their answers onto the screen and block the read until a newline,
+which is why the playground itself only reads `TERM_PROGRAM` for the name and
+takes the encoding from `Host::enhanced`.
 
 A terminal that answers the keyboard query gets the kitty protocol, including
 alternate-key reports; Ghostty, kitty and WezTerm land here. macOS Terminal.app

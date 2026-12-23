@@ -158,7 +158,7 @@ fn fresh(style: Style) -> (Buffer, String) {
 
 impl App {
     /// A fresh playground with no terminal information. Stories use this;
-    /// the binary uses `with_terminal` after its startup probe.
+    /// the binary uses `with_terminal` with the name in the environment.
     pub fn new() -> Self {
         Self::with_terminal(Terminal::unknown())
     }
@@ -430,6 +430,18 @@ impl App {
     /// The terminal whose keys this playground has to live with.
     pub fn terminal(&self) -> &Terminal {
         &self.terminal
+    }
+
+    /// The host loop asked the terminal after raw mode and reports here
+    /// whether it speaks the kitty keyboard protocol. The name the probe
+    /// learned survives; only the encoding changes.
+    pub fn set_enhanced(&mut self, capable: bool) {
+        let encoding = if capable {
+            Encoding::Enhanced
+        } else {
+            Encoding::Plain
+        };
+        self.terminal = Terminal::new(self.terminal.name(), encoding);
     }
 
     /// The text being edited, for the screen and for stories.

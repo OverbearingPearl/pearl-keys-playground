@@ -70,11 +70,11 @@ repositories.
 
 ## Keyboard support
 
-At startup the playground sends three short queries to the tty: XTVERSION for
-the terminal's name, the kitty keyboard flags for its key encoding, and a
-device-attribute query as a fence. It reads the answers before starting
-crossterm's event thread, so a terminal that stays silent costs 600 ms and
-nothing else. `TERM_PROGRAM` is the fallback for the name.
+The playground never asks the tty itself: a query before raw mode is on is
+echoed onto the screen and its read waits for a newline. The shared host loop
+(`pearl_tui::run`) probes once raw mode is on, after the alternate screen, and
+reports the encoding through `Host::enhanced`; the name comes from
+`TERM_PROGRAM`. The advice line under each banner shows both.
 
 A terminal that answers the keyboard query gets the kitty protocol, including
 alternate-key reports; Ghostty, kitty and WezTerm land here. macOS

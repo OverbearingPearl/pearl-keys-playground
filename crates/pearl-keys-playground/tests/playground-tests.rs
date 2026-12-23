@@ -328,6 +328,20 @@ gwt! {
 }
 
 gwt! {
+    given "a window started in Ghostty before the host loop probes"
+    when "the environment names it and the loop reports enhanced keys"
+    then "the playground shows the name and the encoding without asking the tty itself" {
+        let mut editor = App::with_terminal(terminal::named(Some("ghostty")));
+        assert_eq!(editor.terminal().name(), "Ghostty");
+        assert_eq!(editor.terminal().encoding(), Encoding::Plain);
+        editor.set_enhanced(true);
+        assert_eq!(editor.advice().join("\n"), "› Ghostty · enhanced keys");
+        editor.set_enhanced(false);
+        assert_eq!(editor.advice().join("\n"), "› Ghostty · plain keys");
+    }
+}
+
+gwt! {
     given "a silent terminal in macOS Terminal.app"
     when "the environment is used as the fallback"
     then "it is still named but stays on the plain encoding" {

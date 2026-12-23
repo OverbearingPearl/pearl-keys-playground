@@ -28,8 +28,9 @@ fn main() -> io::Result<()> {
         println!("{}", cli::version_line());
         return Ok(());
     }
-    // The probe needs raw mode, which the generic host enters for us; the
-    // terminal name decides the key encoding and the advice under each banner.
+    // The probe belongs to the host loop, after raw mode: asking the tty
+    // before it is on would echo the queries and their answers and wait for
+    // a newline. Only the name comes from the environment here.
     let mut screen_app = Playground::new();
     pearl_tui::run(&mut screen_app, RunConfig { mouse: false })
 }
@@ -44,7 +45,7 @@ struct Playground {
 
 impl Playground {
     fn new() -> Self {
-        let editor = App::with_terminal(terminal::probe())
+        let editor = App::with_terminal(terminal::named_from_env())
             .with_clipboard(std::sync::Arc::new(SystemClipboard));
         Self {
             editor,
@@ -107,5 +108,9 @@ impl Host for Playground {
 
     fn quitting(&self) -> bool {
         self.quit
+    }
+
+    fn enhanced(&mut self, capable: bool) {
+        self.editor.set_enhanced(capable);
     }
 }
