@@ -15,16 +15,15 @@ build/
 *.profraw
 lcov.info
 
-
 # Pearl runtime state and scratch output
-.pearl*
-
-# Cargo check target cache
-.cargo-check-target/
+.pearl-*
 pearl-log.jsonl
 pearl-log.before-fresh.*.jsonl
 pearl-log.lock
 pearl-state.jsonl
 pearl-*.jsonl.idx
 pearl-*.jsonl.state
-pearl-shell-failures.jsonl
+pearl-round-failures.jsonl
+
+# Cargo check target cache
+.cargo-check-target/
