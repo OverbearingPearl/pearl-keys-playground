@@ -908,7 +908,7 @@ dependencies = [
 [[package]]
 name = "pearl-terminal"
 version = "0.1.2"
-source = "git+https://github.com/OverbearingPearl/pearl-terminal.git?rev=0d661d8715cb81630b99dd04c7a191b0e7ecba07#0d661d8715cb81630b99dd04c7a191b0e7ecba07"
+source = "git+https://github.com/OverbearingPearl/pearl-terminal.git?rev=eebb98ec380b2c6bd8ae04286b7193d59c57fcd8#eebb98ec380b2c6bd8ae04286b7193d59c57fcd8"
 dependencies = [
  "crossterm",
  "futures",
@@ -923,7 +923,7 @@ source = "git+https://github.com/OverbearingPearl/pearl-text.git#6b5e0c6f60c4d6f
 [[package]]
 name = "pearl-tui"
 version = "0.14.0"
-source = "git+https://github.com/OverbearingPearl/pearl-tui.git?rev=7f2354ba18acd2aa64d3843517863e2ec64f6cc6#7f2354ba18acd2aa64d3843517863e2ec64f6cc6"
+source = "git+https://github.com/OverbearingPearl/pearl-tui.git?rev=8950ac0c8da57929c1d8f2e9ed1ec384478c1ad4#8950ac0c8da57929c1d8f2e9ed1ec384478c1ad4"
 dependencies = [
  "crossterm",
  "pearl-terminal",

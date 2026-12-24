@@ -19,7 +19,7 @@ pearl-gwt = { git = "https://github.com/OverbearingPearl/pearl-gwt.git", version
 crossterm = "0.29"
 ratatui = "0.30"
 unicode-width = "0.2"
-pearl-terminal = { git = "https://github.com/OverbearingPearl/pearl-terminal.git", rev = "0d661d8715cb81630b99dd04c7a191b0e7ecba07", version = "0.1.2" }
+pearl-terminal = { git = "https://github.com/OverbearingPearl/pearl-terminal.git", rev = "eebb98ec380b2c6bd8ae04286b7193d59c57fcd8", version = "0.1.2" }
 
 [profile.dev.package."*"]
 debug = 0

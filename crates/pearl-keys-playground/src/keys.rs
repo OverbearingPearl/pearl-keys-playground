@@ -2,8 +2,9 @@
 //!
 //! `crossterm` reports a key as a code and a set of modifiers; `pearl-text`
 //! asks for a `Key` whose shift has already been folded into a character.
-//! The host keeps four keys for itself -- quit, help, style and reset -- so
-//! they never reach an editor. Everything else goes to the live style.
+//! The host keeps six keys for itself -- quit, help, style, reset, tier and
+//! notice -- so they never reach an editor. Everything else goes to the live
+//! style.
 
 use crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use pearl_text::{Code, Key};
@@ -19,6 +20,10 @@ pub enum Action {
     Style,
     /// F3: put the sample draft back.
     Reset,
+    /// F4: simulate the next terminal support tier.
+    Tier,
+    /// F5: show or hide the legacy startup notice.
+    Notice,
     /// PageUp: read a page back in the host's view of the draft.
     PageUp,
     /// PageDown: read a page forward in the host's view of the draft.
@@ -57,6 +62,8 @@ pub fn decode(event: KeyEvent) -> Option<Action> {
         KeyCode::F(1) => return Some(Action::Help),
         KeyCode::F(2) => return Some(Action::Style),
         KeyCode::F(3) => return Some(Action::Reset),
+        KeyCode::F(4) => return Some(Action::Tier),
+        KeyCode::F(5) => return Some(Action::Notice),
         _ => {}
     }
 

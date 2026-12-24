@@ -17,7 +17,7 @@ use pearl_clipboard::SystemClipboard;
 use pearl_keys_playground::app::App;
 use pearl_keys_playground::cli;
 use pearl_keys_playground::keys::{self, Action};
-use pearl_keys_playground::terminal;
+use pearl_keys_playground::terminal::{Support, Terminal};
 use pearl_keys_playground::view;
 use pearl_tui::{Host, RunConfig};
 
@@ -28,10 +28,10 @@ fn main() -> io::Result<()> {
         println!("{}", cli::version_line());
         return Ok(());
     }
-    // The probe belongs to the host loop, after raw mode: asking the tty
-    // before it is on would echo the queries and their answers and wait for
-    // a newline. Only the name comes from the environment here.
-    let mut screen_app = Playground::new();
+    // The host loop probes before borrowing the terminal and hands the
+    // result to `Host::terminal`; the optional simulated tier overrides the
+    // display only, so any machine can show all three.
+    let mut screen_app = Playground::new(cli::requested_tier(std::env::args()));
     pearl_tui::run(&mut screen_app, RunConfig { mouse: false })
 }
 
@@ -44,9 +44,12 @@ struct Playground {
 }
 
 impl Playground {
-    fn new() -> Self {
-        let editor = App::with_terminal(terminal::named_from_env())
+    fn new(tier: Option<Support>) -> Self {
+        let mut editor = App::with_terminal(Terminal::unknown())
             .with_clipboard(std::sync::Arc::new(SystemClipboard));
+        if let Some(tier) = tier {
+            editor.simulate(Some(tier));
+        }
         Self {
             editor,
             quit: false,
@@ -74,6 +77,14 @@ impl Host for Playground {
             }
             Some(Action::Reset) => {
                 self.editor.reset();
+                self.clean = true;
+            }
+            Some(Action::Tier) => {
+                self.editor.cycle_simulated_support();
+                self.clean = true;
+            }
+            Some(Action::Notice) => {
+                self.editor.toggle_notice();
                 self.clean = true;
             }
             Some(Action::PageUp) => {
@@ -108,6 +119,10 @@ impl Host for Playground {
 
     fn quitting(&self) -> bool {
         self.quit
+    }
+
+    fn terminal(&mut self, info: &Terminal) {
+        self.editor.set_terminal(info);
     }
 
     fn enhanced(&mut self, capable: bool) {

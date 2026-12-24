@@ -27,7 +27,8 @@ pearl-keys
 ```
 
 `pearl-keys --version` (or `-V`) prints the version and leaves without opening
-a terminal.
+a terminal. `pearl-keys --tier full|degraded|legacy` starts on a simulated
+support tier.
 
 ## What it is
 
@@ -36,7 +37,9 @@ the screen and drawing that style's own ASCII banner with the caret on the blank
 line under it. Type in plain, press `Esc` and move with `h/j/k/l` in vim, or try
 `C-f`, `C-k`, `C-y` and `C-s` in emacs. Nothing is written to disk.
 
-`F1` toggles the key list, `F3` resets the draft, `Ctrl-Q` leaves. A draft
+`F1` toggles the key list, `F3` resets the draft, `F4` cycles a simulated support
+tier (actual → full → degraded → legacy → actual), `F5` shows the notice the
+legacy tier would print at launch, and `Ctrl-Q` leaves. A draft
 taller than the box scrolls by the live style's own keys: `PgUp`/`PgDn` in
 plain, `C-b`/`C-f` (and `C-u`/`C-d`, `C-y`/`C-e`, `zz`/`zt`/`zb`) in vim,
 `M-v`/`C-v` in emacs. Paging belongs to the host, so `C-v` pages in this
@@ -47,20 +50,23 @@ the middle, top and bottom of the box; `C-u` with digits repeats the next
 editing command.
 
 The status line names the style, the live mode and the page keys; an advice
-line under the box says which keys this terminal cannot deliver and why.
+line under the box names the terminal, its key encoding and support tier, and
+the key list marks the keys a degraded terminal folds.
 
 | Key | Meaning |
 |---|---|
 | `F1` | show or hide the key list for the live style |
 | `F2` | next style: plain → vim → emacs → plain, with a clean draft |
 | `F3` | reset the draft and all three editors |
+| `F4` | simulate the next terminal support tier: actual → full → degraded → legacy → actual |
+| `F5` | show or hide the legacy startup notice |
 | `Ctrl-Q` | leave |
 
 ## Why a separate crate
 
 The editors are libraries: they decide what a key means and how a buffer
 changes, and they leave the terminal to whoever drives them. This crate is the
-host that gives them a screen, a shared draft and four keys of its own; a
+host that gives them a screen, a shared draft and six keys of its own; a
 binary in either editor library would make every consumer compile a terminal
 stack it never uses.
 

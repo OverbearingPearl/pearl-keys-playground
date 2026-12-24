@@ -8,7 +8,7 @@
 //! terminal itself is in `main`; everything here can be driven by a story
 //! without one.
 
-use crate::terminal::{Encoding, Terminal};
+use crate::terminal::{Encoding, Support, Terminal};
 use crate::view;
 use pearl_clipboard::AnyClipboard;
 use pearl_emacs::Emacs;
@@ -126,7 +126,16 @@ pub struct App {
     style: Style,
     help: bool,
     notice: Option<String>,
+    /// The terminal as the screen presents it: the real probe result, or a
+    /// simulated tier chosen with `--tier` / F4.
     terminal: Terminal,
+    /// The terminal the host actually probed.
+    actual: Terminal,
+    /// A support tier the user asked to see, overriding the probe only for
+    /// display and help marking.
+    simulated: Option<Support>,
+    /// Whether the legacy notice preview is open (F5).
+    notice_preview: bool,
     /// The columns the draft box was last drawn in. The pane draws through
     /// `&App`, so this is a cell; the next key reflows to it.
     draft_width: std::cell::Cell<usize>,
@@ -176,7 +185,10 @@ impl App {
             style: Style::Plain,
             help: false,
             notice: None,
-            terminal,
+            terminal: terminal.clone(),
+            actual: terminal,
+            simulated: None,
+            notice_preview: false,
             draft_width: std::cell::Cell::new(80),
             top: 0,
             view_height: std::cell::Cell::new(20),
@@ -432,16 +444,70 @@ impl App {
         &self.terminal
     }
 
-    /// The host loop asked the terminal after raw mode and reports here
-    /// whether it speaks the kitty keyboard protocol. The name the probe
-    /// learned survives; only the encoding changes.
+    /// The host loop probed the terminal before entering the screen.
+    pub fn set_terminal(&mut self, info: &Terminal) {
+        self.actual = info.clone();
+        self.refresh_terminal();
+    }
+
+    /// The host loop reports whether the enhanced flags went on.
     pub fn set_enhanced(&mut self, capable: bool) {
         let encoding = if capable {
             Encoding::Enhanced
         } else {
             Encoding::Plain
         };
-        self.terminal = Terminal::new(self.terminal.name(), encoding);
+        self.actual = Terminal::new(self.actual.name(), encoding);
+        self.refresh_terminal();
+    }
+
+    fn refresh_terminal(&mut self) {
+        self.terminal = match self.simulated {
+            Some(Support::Full) => Terminal::new(self.actual.name(), Encoding::Enhanced),
+            Some(Support::Degraded) => Terminal::new(self.actual.name(), Encoding::Plain),
+            Some(Support::Legacy) => Terminal::unknown(),
+            None => self.actual.clone(),
+        };
+    }
+
+    /// Show a simulated support tier instead of the probed one.
+    pub fn simulate(&mut self, support: Option<Support>) {
+        self.simulated = support;
+        self.refresh_terminal();
+    }
+
+    /// The tier the user is simulating, if any.
+    pub fn simulated(&self) -> Option<Support> {
+        self.simulated
+    }
+
+    /// F4: walk actual -> full -> degraded -> legacy -> actual.
+    pub fn cycle_simulated_support(&mut self) {
+        self.simulated = match self.simulated {
+            None => Some(Support::Full),
+            Some(Support::Full) => Some(Support::Degraded),
+            Some(Support::Degraded) => Some(Support::Legacy),
+            Some(Support::Legacy) => None,
+        };
+        self.refresh_terminal();
+        self.notice = Some(format!(
+            "simulated support: {}",
+            support_name(self.terminal.support())
+        ));
+    }
+
+    /// F5: show or hide the legacy notice this tier would print at launch.
+    pub fn toggle_notice(&mut self) {
+        self.notice_preview = !self.notice_preview;
+    }
+
+    pub fn notice_preview(&self) -> bool {
+        self.notice_preview
+    }
+
+    /// The startup notice this terminal would get from `ground`.
+    pub fn notice_message(&self) -> Option<String> {
+        crate::terminal::notice(&self.terminal, crate::terminal::platform())
     }
 
     /// The text being edited, for the screen and for stories.
@@ -765,20 +831,30 @@ impl App {
         self.style.sample().lines().count()
     }
 
-    /// One marked line naming the terminal and its key encoding.
+    /// One marked line naming the terminal, its key encoding and support tier.
     ///
     /// Every style shows the same line: the identity of the terminal is a
-    /// fact about the screen, not about which editor is answering. A mark
-    /// opens the line so the eye reads it as a note, never as a draft row.
+    /// fact about the screen, not about which editor is answering.
     pub fn advice(&self) -> Vec<String> {
         vec![format!(
-            "› {} · {} keys",
+            "terminal: {}   encoding: {}   support: {}",
             self.terminal.name(),
             match self.terminal.encoding() {
                 Encoding::Plain => "plain",
                 Encoding::Enhanced => "enhanced",
-            }
+            },
+            support_name(self.terminal.support()),
         )]
+    }
+
+    /// A per-row note for the keys the terminal folds, empty on a full
+    /// terminal. Derived from the support tier, never a hardcoded line list.
+    pub fn key_marks(&self) -> Vec<Option<&'static str>> {
+        let support = self.terminal.support();
+        self.keys()
+            .into_iter()
+            .map(|(keys, _)| folded_note(keys, support))
+            .collect()
     }
 
     /// The keys the live style answers, in the order a hand meets them.
@@ -808,6 +884,37 @@ impl App {
         // small terminal. The status line is the host's place to speak.
         rows
     }
+}
+
+fn support_name(support: Support) -> &'static str {
+    match support {
+        Support::Full => "full",
+        Support::Degraded => "degraded",
+        Support::Legacy => "legacy",
+    }
+}
+
+/// What a key folded by the plain encoding arrives as instead.
+fn folded_as(token: &str) -> Option<&'static str> {
+    Some(match token {
+        "C-i" => "→ 与 Tab 同字节",
+        "C-m" | "C-j" => "→ 与 Enter 同字节",
+        "C-h" => "→ 与 Backspace 同字节",
+        "C-[" => "→ 与 Esc 同字节",
+        "C-@" => "→ 与 C-Space 同字节（NUL）",
+        "C-?" => "→ 与 Backspace 同字节",
+        _ => return None,
+    })
+}
+
+/// What a folded key arrives as on a terminal without the enhanced encoding.
+fn folded_note(keys: &str, support: Support) -> Option<&'static str> {
+    if support == Support::Full {
+        return None;
+    }
+    keys.split(|c: char| c == '|' || c.is_whitespace())
+        .filter(|token| !token.is_empty())
+        .find_map(folded_as)
 }
 
 impl Default for App {

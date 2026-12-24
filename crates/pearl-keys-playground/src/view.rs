@@ -7,6 +7,7 @@
 //! knows about ratatui; it returns spans a screen can use however it likes.
 
 use crate::app::{App, Style as EditorStyle};
+use crate::terminal::Support;
 use crossterm::cursor::SetCursorStyle;
 use pearl_text::Buffer;
 use pearl_vim::{CursorShape, SelectionShape};
@@ -263,7 +264,7 @@ pub fn draw(area: Rect, frame: &mut Frame, editor: &mut App) {
                 .add_modifier(Modifier::BOLD),
         ),
         Span::raw(format!(
-            "— {style} · F1 help · F2 style · F3 reset · Ctrl-Q quit"
+            "— {style} · F1 help · F2 style · F3 reset · F4 tier · F5 notice · Ctrl-Q quit"
         )),
     ]);
     frame.render_widget(Paragraph::new(header), top);
@@ -291,10 +292,14 @@ pub fn draw(area: Rect, frame: &mut Frame, editor: &mut App) {
     // The advice is outside the box now: its colour no longer has to
     // separate it from editable words. Share the status line's colour so
     // the two bottom rows read as one block of terminal state.
+    let advice_ink = match editor.terminal().support() {
+        Support::Full => Color::Green,
+        Support::Degraded | Support::Legacy => Color::Yellow,
+    };
     let advice: Vec<Line<'static>> = editor
         .advice()
         .into_iter()
-        .map(|text| Line::from(Span::styled(text, UiStyle::default().fg(Color::Yellow))))
+        .map(|text| Line::from(Span::styled(text, UiStyle::default().fg(advice_ink))))
         .collect();
     frame.render_widget(Paragraph::new(advice), advice_area);
 
@@ -307,6 +312,8 @@ pub fn draw(area: Rect, frame: &mut Frame, editor: &mut App) {
 
     if editor.help() {
         draw_help(area, frame, editor);
+    } else if editor.notice_preview() {
+        draw_notice(area, frame, editor);
     } else {
         // The reversed cell is a stand-in for a caret drawn on a screen the
         // terminal does not know about. Hand that cell to the terminal as a
@@ -398,6 +405,44 @@ fn help_columns(lines: &[Line<'static>], inner: Rect) -> usize {
 /// Draw the key list over the draft. It is a page, not a prompt: keys still
 /// go to the editor, and F1 closes it again. Long lists flow into columns so
 /// the last key stays visible without a scroll key.
+/// The legacy startup notice as the screen would show it. `ground` prints
+/// this before `Screen::enter`, waits for Enter, and clears it before the
+/// first frame; the preview keeps that order visible on any machine.
+fn draw_notice(area: Rect, frame: &mut Frame, editor: &App) {
+    let width = area.width.saturating_sub(4).min(76).max(20);
+    let height = area.height.saturating_sub(4).min(16).max(6);
+    let rect = Rect {
+        x: area.x + area.width.saturating_sub(width) / 2,
+        y: area.y + area.height.saturating_sub(height) / 2,
+        width,
+        height,
+    };
+    frame.render_widget(Clear, rect);
+    let body = match editor.notice_message() {
+        Some(message) => {
+            format!("{message}\n\nground() runs this before Screen::enter; Enter clears it.")
+        }
+        None => String::from(
+            "no notice at this support tier.\n\nground() only stops for the legacy tier, before Screen::enter.",
+        ),
+    };
+    let lines: Vec<Line<'static>> = body
+        .lines()
+        .map(|line| Line::raw(line.to_string()))
+        .collect();
+    let block = Block::default()
+        .borders(Borders::ALL)
+        .border_type(BorderType::Rounded)
+        .title(" legacy notice (F5 closes) ")
+        .border_style(UiStyle::default().fg(Color::Yellow));
+    frame.render_widget(
+        Paragraph::new(lines)
+            .wrap(Wrap { trim: false })
+            .block(block),
+        rect,
+    );
+}
+
 fn draw_help(area: Rect, frame: &mut Frame, editor: &App) {
     // Clear the whole pane, not just the page, so no banner lettering leaks
     // through the one-cell margin beside the rounded border.
@@ -429,6 +474,7 @@ fn draw_help(area: Rect, frame: &mut Frame, editor: &App) {
     let inner = block.inner(page_area);
 
     let rows = editor.keys();
+    let marks = editor.key_marks();
     let key_width = rows
         .iter()
         .map(|(keys, _)| keys.chars().count())
@@ -437,14 +483,22 @@ fn draw_help(area: Rect, frame: &mut Frame, editor: &App) {
         .min(12);
     let lines: Vec<Line<'static>> = rows
         .into_iter()
-        .map(|(keys, meaning)| {
-            Line::from(vec![
+        .zip(marks)
+        .map(|((keys, meaning), mark)| {
+            let mut spans = vec![
                 Span::styled(
                     format!(" {keys:<key_width$} "),
                     UiStyle::default().fg(Color::Green),
                 ),
                 Span::raw(meaning.to_string()),
-            ])
+            ];
+            if let Some(mark) = mark {
+                spans.push(Span::styled(
+                    format!("  {mark}"),
+                    UiStyle::default().fg(Color::Yellow),
+                ));
+            }
+            Line::from(spans)
         })
         .collect();
 

@@ -17,6 +17,8 @@ reads as something to type over.
 | `F1` | show or hide the key list for the live style |
 | `F2` | next style, with a clean draft |
 | `F3` | reset the draft and all three editors |
+| `F4` | cycle a simulated support tier: actual → full → degraded → legacy → actual |
+| `F5` | show or hide the legacy startup notice |
 | `Ctrl-Q` | leave |
 
 ## Reading a draft taller than the box

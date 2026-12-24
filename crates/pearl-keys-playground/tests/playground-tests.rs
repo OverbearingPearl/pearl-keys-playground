@@ -335,9 +335,15 @@ gwt! {
         assert_eq!(editor.terminal().name(), "Ghostty");
         assert_eq!(editor.terminal().encoding(), Encoding::Plain);
         editor.set_enhanced(true);
-        assert_eq!(editor.advice().join("\n"), "› Ghostty · enhanced keys");
+        assert_eq!(
+            editor.advice().join("\n"),
+            "terminal: Ghostty   encoding: enhanced   support: full"
+        );
         editor.set_enhanced(false);
-        assert_eq!(editor.advice().join("\n"), "› Ghostty · plain keys");
+        assert_eq!(
+            editor.advice().join("\n"),
+            "terminal: Ghostty   encoding: plain   support: degraded"
+        );
     }
 }
 
@@ -361,7 +367,10 @@ gwt! {
             assert_eq!(editor.advice().join("\n"), first);
             editor.toggle_style();
         }
-        assert_eq!(first, "› Ghostty · enhanced keys");
+        assert_eq!(
+            first,
+            "terminal: Ghostty   encoding: enhanced   support: full"
+        );
     }
 }
 
@@ -371,7 +380,10 @@ gwt! {
     then "one marked line names it without style-specific notes" {
         let editor = App::with_terminal(Terminal::new("Terminal.app", Encoding::Plain));
         let advice = editor.advice().join("\n");
-        assert_eq!(advice, "› Terminal.app · plain keys");
+        assert_eq!(
+            advice,
+            "terminal: Terminal.app   encoding: plain   support: degraded"
+        );
         assert!(!advice.contains("M-f"), "{advice}");
         assert!(!advice.contains("C-Space"), "{advice}");
     }
@@ -447,7 +459,7 @@ gwt! {
             let (fg, text) = read(&screen, advice_y);
             assert_eq!(fg, Color::Yellow, "advice row: {text}");
             assert_eq!(fg, read(&screen, screen.backend().buffer().area.height - 1).0);
-            assert!(text.starts_with("› unknown terminal"), "{text}");
+            assert!(text.starts_with("terminal: unknown terminal"), "{text}");
             // The box border is above the advice, not below it.
             assert!(read(&screen, advice_y - 1).1.starts_with('╰'));
 
@@ -459,7 +471,7 @@ gwt! {
             screen.draw(|f| view::draw(f.area(), f, &mut editor)).unwrap();
             let (fg, text) = read(&screen, advice_y);
             assert_eq!(fg, Color::Yellow, "advice moved: {text}");
-            assert!(text.starts_with("› unknown terminal"), "{text}");
+            assert!(text.starts_with("terminal: unknown terminal"), "{text}");
         }
     }
 }

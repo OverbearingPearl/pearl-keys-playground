@@ -7,16 +7,14 @@
 use std::env;
 
 pub use pearl_terminal::probe::{parse_keyboard_flags, parse_name, probe};
-pub use pearl_terminal::{Encoding, Terminal};
+pub use pearl_terminal::{Encoding, Platform, Support, Terminal, notice, platform, suggest};
 
-/// The terminal named by `$TERM_PROGRAM`, for the name to show before the
-/// host loop has probed.
+/// The terminal named by `$TERM_PROGRAM`, for stories that want a name
+/// before the host loop has probed.
 ///
-/// `pearl_tui::run` owns the terminal lease and probes only after raw mode is
-/// on, so the playground cannot ask first: a probe in a cooked tty is echoed
-/// to the screen and its read waits for a newline. The name is the
-/// environment's, the encoding whatever `Host::enhanced` reports once the
-/// loop has asked.
+/// `pearl_tui::run` now probes first and calls `Host::terminal`, so the live
+/// playground reads the real probe result. This environment fallback stays
+/// for the stories that build an `App` without a terminal.
 pub fn named(term_program: Option<&str>) -> Terminal {
     let lower = term_program.map(str::to_ascii_lowercase);
     let name = match lower.as_deref() {
