@@ -56,7 +56,8 @@ pearl-keys
   [`pearl-vim`](https://github.com/OverbearingPearl/pearl-vim)、
   [`pearl-emacs`](https://github.com/OverbearingPearl/pearl-emacs)、
   [`pearl-clipboard`](https://github.com/OverbearingPearl/pearl-clipboard)、
-  [`pearl-terminal`](https://github.com/OverbearingPearl/pearl-terminal)，以及用于故事测试的
+  [`pearl-terminal`](https://github.com/OverbearingPearl/pearl-terminal)、
+  [`pearl-tui`](https://github.com/OverbearingPearl/pearl-tui)，以及用于故事测试的
   [`pearl-gwt`](https://github.com/OverbearingPearl/pearl-gwt)。
 - **被谁使用：** 没有——它就是给人上手试用的那一端。
 

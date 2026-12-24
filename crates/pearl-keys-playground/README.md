@@ -100,7 +100,10 @@ pulled in with `git subtree pull --prefix=ci ... main --squash`.
 
 - **Built on:** [pearl-text](https://crates.io/crates/pearl-text),
   [pearl-vim](https://crates.io/crates/pearl-vim),
-  [pearl-emacs](https://crates.io/crates/pearl-emacs), and
+  [pearl-emacs](https://crates.io/crates/pearl-emacs),
+  [pearl-clipboard](https://crates.io/crates/pearl-clipboard),
+  [pearl-terminal](https://crates.io/crates/pearl-terminal),
+  [pearl-tui](https://crates.io/crates/pearl-tui), and
   [pearl-gwt](https://crates.io/crates/pearl-gwt) for its stories.
 - **Used by:** nobody -- it is the end a person tries first.
 

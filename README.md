@@ -76,7 +76,8 @@ stack it never uses.
   [`pearl-vim`](https://github.com/OverbearingPearl/pearl-vim),
   [`pearl-emacs`](https://github.com/OverbearingPearl/pearl-emacs),
   [`pearl-clipboard`](https://github.com/OverbearingPearl/pearl-clipboard),
-  [`pearl-terminal`](https://github.com/OverbearingPearl/pearl-terminal), and
+  [`pearl-terminal`](https://github.com/OverbearingPearl/pearl-terminal),
+  [`pearl-tui`](https://github.com/OverbearingPearl/pearl-tui), and
   [`pearl-gwt`](https://github.com/OverbearingPearl/pearl-gwt) for its stories.
 - **Used by:** nobody — it is the end a person tries first.
 
