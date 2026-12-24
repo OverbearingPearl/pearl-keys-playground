@@ -860,13 +860,13 @@ dependencies = [
 
 [[package]]
 name = "pearl-clipboard"
-version = "0.7.1"
-source = "git+https://github.com/OverbearingPearl/pearl-clipboard.git?rev=d1407b134e61422babdfae4447e95d3fb54ac34f#d1407b134e61422babdfae4447e95d3fb54ac34f"
+version = "0.7.2"
+source = "git+https://github.com/OverbearingPearl/pearl-clipboard.git?rev=9507352f25291e3072a423055aa24d5cc47bdafe#9507352f25291e3072a423055aa24d5cc47bdafe"
 
 [[package]]
 name = "pearl-emacs"
-version = "0.2.8"
-source = "git+https://github.com/OverbearingPearl/pearl-emacs.git?rev=70092e988d6923fdd3aaf6054e34863bd47fb68f#70092e988d6923fdd3aaf6054e34863bd47fb68f"
+version = "0.2.9"
+source = "git+https://github.com/OverbearingPearl/pearl-emacs.git?rev=9a20f6287d5e5d2ad61e0101f6e39a3080fb2bcc#9a20f6287d5e5d2ad61e0101f6e39a3080fb2bcc"
 dependencies = [
  "pearl-text",
  "unicode-width",
@@ -874,16 +874,16 @@ dependencies = [
 
 [[package]]
 name = "pearl-gwt"
-version = "0.1.1"
-source = "git+https://github.com/OverbearingPearl/pearl-gwt.git#1e8d84672e85399cf2e9fa5993bd8fb2f124af98"
+version = "0.1.2"
+source = "git+https://github.com/OverbearingPearl/pearl-gwt.git#f78ac59b1fe25d062fed3f77bb1aa66d6ceef852"
 dependencies = [
  "pearl-gwt-macros",
 ]
 
 [[package]]
 name = "pearl-gwt-macros"
-version = "0.1.1"
-source = "git+https://github.com/OverbearingPearl/pearl-gwt.git#1e8d84672e85399cf2e9fa5993bd8fb2f124af98"
+version = "0.1.2"
+source = "git+https://github.com/OverbearingPearl/pearl-gwt.git#f78ac59b1fe25d062fed3f77bb1aa66d6ceef852"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -891,7 +891,7 @@ dependencies = [
 
 [[package]]
 name = "pearl-keys-playground"
-version = "0.1.14"
+version = "0.1.15"
 dependencies = [
  "crossterm",
  "pearl-clipboard",
@@ -907,8 +907,8 @@ dependencies = [
 
 [[package]]
 name = "pearl-terminal"
-version = "0.1.1"
-source = "git+https://github.com/OverbearingPearl/pearl-terminal.git?rev=7a9bd5e05ef197fa0242a0f02e2b38fdc0341034#7a9bd5e05ef197fa0242a0f02e2b38fdc0341034"
+version = "0.1.2"
+source = "git+https://github.com/OverbearingPearl/pearl-terminal.git?rev=0d661d8715cb81630b99dd04c7a191b0e7ecba07#0d661d8715cb81630b99dd04c7a191b0e7ecba07"
 dependencies = [
  "crossterm",
  "futures",
@@ -917,13 +917,13 @@ dependencies = [
 
 [[package]]
 name = "pearl-text"
-version = "0.1.6"
-source = "git+https://github.com/OverbearingPearl/pearl-text.git#3a1aa16145bad313e72d2c433aa301cbadaccbdd"
+version = "0.1.7"
+source = "git+https://github.com/OverbearingPearl/pearl-text.git#6b5e0c6f60c4d6fe6f948f59e3ed9480765bb326"
 
 [[package]]
 name = "pearl-tui"
-version = "0.13.0"
-source = "git+https://github.com/OverbearingPearl/pearl-tui.git?rev=6a4b2fdea9a60a3e9b3c7444af9795aa8038c9fc#6a4b2fdea9a60a3e9b3c7444af9795aa8038c9fc"
+version = "0.14.0"
+source = "git+https://github.com/OverbearingPearl/pearl-tui.git?rev=7f2354ba18acd2aa64d3843517863e2ec64f6cc6#7f2354ba18acd2aa64d3843517863e2ec64f6cc6"
 dependencies = [
  "crossterm",
  "pearl-terminal",
@@ -933,8 +933,8 @@ dependencies = [
 
 [[package]]
 name = "pearl-vim"
-version = "0.2.5"
-source = "git+https://github.com/OverbearingPearl/pearl-vim.git?rev=7ab05eb14c650970a14dccc0274ea705840603cd#7ab05eb14c650970a14dccc0274ea705840603cd"
+version = "0.2.6"
+source = "git+https://github.com/OverbearingPearl/pearl-vim.git?rev=b7563c9b331c41b54e264de183bb2087db710192#b7563c9b331c41b54e264de183bb2087db710192"
 dependencies = [
  "pearl-text",
  "unicode-width",

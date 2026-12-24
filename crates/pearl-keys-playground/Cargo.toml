@@ -21,7 +21,7 @@ pearl-vim.workspace = true
 pearl-emacs.workspace = true
 pearl-clipboard.workspace = true
 pearl-terminal.workspace = true
-pearl-tui = { git = "https://github.com/OverbearingPearl/pearl-tui.git", rev = "6a4b2fdea9a60a3e9b3c7444af9795aa8038c9fc", version = "0.13.0" }
+pearl-tui = { git = "https://github.com/OverbearingPearl/pearl-tui.git", rev = "7f2354ba18acd2aa64d3843517863e2ec64f6cc6", version = "0.14.0" }
 crossterm.workspace = true
 ratatui.workspace = true
 unicode-width.workspace = true
