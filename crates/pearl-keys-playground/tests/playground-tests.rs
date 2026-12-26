@@ -1260,3 +1260,20 @@ gwt! {
         assert_eq!(board.counts(), (0, 0));
     }
 }
+
+gwt! {
+    given "a draft of Chinese characters in a narrow window"
+    when "its rows and the help height are measured"
+    then "each character counts as two columns, as pearl-tui measures them" {
+        // "你好世" is three characters but six cells: at four columns the
+        // third wraps onto a second row. Counting characters would call it one.
+        assert_eq!(view::visual_rows("你好世", 4), 2);
+        let mut buffer = pearl_text::Buffer::new("你好世");
+        buffer.set_caret(2);
+        assert_eq!(view::caret_row(&buffer, 4), 0, "a caret before the wrap");
+        buffer.set_caret(3);
+        assert_eq!(view::caret_row(&buffer, 4), 1, "a caret after the wrap");
+        let line = ratatui::text::Line::raw("你好世");
+        assert_eq!(view::help_height(std::slice::from_ref(&line), 0, 1, 4), 2);
+    }
+}

@@ -10,13 +10,19 @@ use crate::app::{App, Style as EditorStyle};
 use crate::terminal::Support;
 use crossterm::cursor::SetCursorStyle;
 use pearl_text::Buffer;
+use pearl_tui::fit::width_of;
 use pearl_vim::{CursorShape, SelectionShape};
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::{Color, Modifier, Style, Style as UiStyle};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, BorderType, Borders, Clear, Padding, Paragraph, Wrap};
-use unicode_width::UnicodeWidthChar;
+
+/// How many columns one character takes on the glass, as `pearl-tui` measures
+/// it: a Chinese character is two cells and the caret counts the same cells.
+fn char_width(c: char) -> usize {
+    width_of(&c.to_string())
+}
 
 /// How one character is drawn: as text, as the caret, or as part of a mark.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -124,7 +130,7 @@ pub fn visual_rows(text: &str, width: usize) -> usize {
             column = 0;
             continue;
         }
-        let cells = c.width().unwrap_or(1).max(1);
+        let cells = char_width(c).max(1);
         if column > 0 && column + cells > width {
             rows += 1;
             column = 0;
@@ -155,7 +161,7 @@ pub fn caret_row(buffer: &Buffer, width: usize) -> usize {
             at += 1;
             continue;
         }
-        let cells = c.width().unwrap_or(1).max(1);
+        let cells = char_width(c).max(1);
         if column > 0 && column + cells > width {
             row += 1;
             column = 0;
@@ -359,10 +365,13 @@ const HELP_COLUMN_MIN: usize = 28;
 const HELP_GUTTER: usize = 1;
 
 /// How many drawn rows a slice of help lines needs at a given column width.
-fn help_height(lines: &[Line<'static>], from: usize, to: usize, width: usize) -> usize {
+pub fn help_height(lines: &[Line<'static>], from: usize, to: usize, width: usize) -> usize {
     lines[from..to]
         .iter()
-        .map(|line| line.width().div_ceil(width).max(1))
+        .map(|line| {
+            let cells: usize = line.spans.iter().map(|span| width_of(&span.content)).sum();
+            cells.div_ceil(width).max(1)
+        })
         .sum()
 }
 

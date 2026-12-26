@@ -902,13 +902,12 @@ dependencies = [
  "pearl-tui",
  "pearl-vim",
  "ratatui",
- "unicode-width",
 ]
 
 [[package]]
 name = "pearl-terminal"
-version = "0.1.3"
-source = "git+https://github.com/OverbearingPearl/pearl-terminal.git?rev=13249378f8abf71c90cb3ca98d87f885d0aa43fb#13249378f8abf71c90cb3ca98d87f885d0aa43fb"
+version = "0.1.4"
+source = "git+https://github.com/OverbearingPearl/pearl-terminal.git?rev=102769cf65fdff5609206f8d6ce7cb522c766bd3#102769cf65fdff5609206f8d6ce7cb522c766bd3"
 dependencies = [
  "crossterm",
  "futures",
@@ -922,8 +921,8 @@ source = "git+https://github.com/OverbearingPearl/pearl-text.git#54a6a920c4b09f8
 
 [[package]]
 name = "pearl-tui"
-version = "0.14.1"
-source = "git+https://github.com/OverbearingPearl/pearl-tui.git?rev=35427938503af993b1d409ece03cc215a891c7bc#35427938503af993b1d409ece03cc215a891c7bc"
+version = "0.14.3"
+source = "git+https://github.com/OverbearingPearl/pearl-tui.git?rev=af10a4fe15010cd54aa3e6aab541faa05e299d91#af10a4fe15010cd54aa3e6aab541faa05e299d91"
 dependencies = [
  "crossterm",
  "pearl-terminal",
