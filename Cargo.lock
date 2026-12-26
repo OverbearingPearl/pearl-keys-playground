@@ -891,7 +891,7 @@ dependencies = [
 
 [[package]]
 name = "pearl-keys-playground"
-version = "0.1.16"
+version = "0.1.17"
 dependencies = [
  "crossterm",
  "pearl-clipboard",
