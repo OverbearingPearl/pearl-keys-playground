@@ -891,7 +891,7 @@ dependencies = [
 
 [[package]]
 name = "pearl-keys-playground"
-version = "0.1.17"
+version = "0.1.18"
 dependencies = [
  "crossterm",
  "pearl-clipboard",
@@ -921,8 +921,8 @@ source = "git+https://github.com/OverbearingPearl/pearl-text.git#54a6a920c4b09f8
 
 [[package]]
 name = "pearl-tui"
-version = "0.14.3"
-source = "git+https://github.com/OverbearingPearl/pearl-tui.git?rev=5e354670343f2e33052daaa04dcb4a74b28bd2bd#5e354670343f2e33052daaa04dcb4a74b28bd2bd"
+version = "0.14.4"
+source = "git+https://github.com/OverbearingPearl/pearl-tui.git?rev=b9009f4d08a84a272670c02948f0ddeb170730dd#b9009f4d08a84a272670c02948f0ddeb170730dd"
 dependencies = [
  "crossterm",
  "pearl-terminal",
