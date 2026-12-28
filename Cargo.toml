@@ -18,7 +18,7 @@ pearl-clipboard = { git = "https://github.com/OverbearingPearl/pearl-clipboard.g
 pearl-gwt = { git = "https://github.com/OverbearingPearl/pearl-gwt.git", version = "0.1.3" }
 crossterm = "0.29"
 ratatui = "0.30"
-pearl-terminal = { git = "https://github.com/OverbearingPearl/pearl-terminal.git", rev = "102769cf65fdff5609206f8d6ce7cb522c766bd3", version = "0.1.4" }
+pearl-terminal = { git = "https://github.com/OverbearingPearl/pearl-terminal.git", rev = "4f2424a5edfbc3fcf6d366f36d9af13c2ab72666", version = "0.1.4" }
 
 [profile.dev.package."*"]
 debug = 0
