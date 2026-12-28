@@ -891,7 +891,7 @@ dependencies = [
 
 [[package]]
 name = "pearl-keys-playground"
-version = "0.1.18"
+version = "0.1.19"
 dependencies = [
  "crossterm",
  "pearl-clipboard",
@@ -906,8 +906,8 @@ dependencies = [
 
 [[package]]
 name = "pearl-terminal"
-version = "0.1.4"
-source = "git+https://github.com/OverbearingPearl/pearl-terminal.git?rev=4f2424a5edfbc3fcf6d366f36d9af13c2ab72666#4f2424a5edfbc3fcf6d366f36d9af13c2ab72666"
+version = "0.1.5"
+source = "git+https://github.com/OverbearingPearl/pearl-terminal.git?rev=148257215c14d99cfb2461ee1143a6d177d2d3de#148257215c14d99cfb2461ee1143a6d177d2d3de"
 dependencies = [
  "crossterm",
  "futures",
@@ -921,8 +921,8 @@ source = "git+https://github.com/OverbearingPearl/pearl-text.git#54a6a920c4b09f8
 
 [[package]]
 name = "pearl-tui"
-version = "0.14.4"
-source = "git+https://github.com/OverbearingPearl/pearl-tui.git?rev=ac38235b17f19ea007a417e5d5439dae9d3d59eb#ac38235b17f19ea007a417e5d5439dae9d3d59eb"
+version = "0.14.5"
+source = "git+https://github.com/OverbearingPearl/pearl-tui.git?rev=f5c42893df0a0aeca4c59bfcecd2c742ce63641d#f5c42893df0a0aeca4c59bfcecd2c742ce63641d"
 dependencies = [
  "crossterm",
  "pearl-terminal",
