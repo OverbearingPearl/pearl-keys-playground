@@ -3,22 +3,22 @@ resolver = "2"
 members = ["crates/*"]
 
 [workspace.package]
-version = "0.1.19"
+version = "0.1.20"
 edition = "2024"
-rust-version = "1.89"
+rust-version = "1.101"
 license = "MIT"
 repository = "https://github.com/OverbearingPearl/pearl-keys-playground"
 authors = ["OverbearingPearl"]
 
 [workspace.dependencies]
-pearl-text = { git = "https://github.com/OverbearingPearl/pearl-text.git", version = "0.1.8" }
-pearl-vim = { git = "https://github.com/OverbearingPearl/pearl-vim.git", rev = "9532f053084ba654661aaa18977648a990a535b6", version = "0.2.7" }
-pearl-emacs = { git = "https://github.com/OverbearingPearl/pearl-emacs.git", rev = "8ffa399364f41c5084f853b00c0d7dbbd7096b5c", version = "0.2.11" }
-pearl-clipboard = { git = "https://github.com/OverbearingPearl/pearl-clipboard.git", rev = "28762ae308ee9c3381303e20658bc11ad4ec3e1c", version = "0.7.3" }
-pearl-gwt = { git = "https://github.com/OverbearingPearl/pearl-gwt.git", version = "0.1.3" }
+pearl-text = { git = "https://github.com/OverbearingPearl/pearl-text.git", rev = "2caefa8c95c5af1677187416fb6285190023f8ed", version = "0.1.9" }
+pearl-vim = { git = "https://github.com/OverbearingPearl/pearl-vim.git", rev = "507a8229d2e9a3eca0611f994936b7e16da36415", version = "0.2.8" }
+pearl-emacs = { git = "https://github.com/OverbearingPearl/pearl-emacs.git", rev = "f6d14cea292c16c17a45195846fb090d4d5ef6f7", version = "0.2.12" }
+pearl-clipboard = { git = "https://github.com/OverbearingPearl/pearl-clipboard.git", rev = "a678850516cb468eccc97ea23eede72f99fb84e7", version = "0.7.4" }
+pearl-gwt = { git = "https://github.com/OverbearingPearl/pearl-gwt.git", rev = "2906a307dc5208abd041496194495c22891f15d5", version = "0.1.4" }
 crossterm = "0.29"
 ratatui = "0.30"
-pearl-terminal = { git = "https://github.com/OverbearingPearl/pearl-terminal.git", rev = "148257215c14d99cfb2461ee1143a6d177d2d3de", version = "0.1.4" }
+pearl-terminal = { git = "https://github.com/OverbearingPearl/pearl-terminal.git", rev = "55ff348a99b7e630ea2b4708529334ae2af7611a", version = "0.1.6" }
 
 [profile.dev.package."*"]
 debug = 0

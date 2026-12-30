@@ -360,19 +360,20 @@ fn place_caret(frame: &mut Frame, area: Rect) {
 }
 
 /// The narrowest a help column may get before splitting stops being useful.
-const HELP_COLUMN_MIN: usize = 28;
+const HELP_COLUMN_MIN: usize = 26;
 /// One blank cell between help columns.
 const HELP_GUTTER: usize = 1;
 
 /// How many drawn rows a slice of help lines needs at a given column width.
+///
+/// Measured with the wrapper the page is drawn with (`Paragraph::line_count`),
+/// not by counting cells: a word that does not fit moves to the next row as a
+/// whole, so a cell count under-reports and a long list would be clipped.
 pub fn help_height(lines: &[Line<'static>], from: usize, to: usize, width: usize) -> usize {
-    lines[from..to]
-        .iter()
-        .map(|line| {
-            let cells: usize = line.spans.iter().map(|span| width_of(&span.content)).sum();
-            cells.div_ceil(width).max(1)
-        })
-        .sum()
+    let width = u16::try_from(width).unwrap_or(u16::MAX);
+    Paragraph::new(lines[from..to].to_vec())
+        .wrap(Wrap { trim: false })
+        .line_count(width)
 }
 
 /// Choose the fewest columns that fit the page. When no count fits, take the
@@ -513,9 +514,17 @@ fn draw_help(area: Rect, frame: &mut Frame, editor: &App) {
 
     let columns = help_columns(&lines, inner);
     let per_column = lines.len().div_ceil(columns);
+    // Widths are the ones `help_columns` measured: every column is the same
+    // and the leftover cells go to the last one. `Ratio` rounds columns a
+    // cell or two narrower than measured, which wraps a key that was said
+    // to fit.
+    let width = inner.width as usize;
+    let column_width = (width - (columns - 1) * HELP_GUTTER) / columns;
+    let remainder = width - (columns * column_width + (columns - 1) * HELP_GUTTER);
     let mut constraints = Vec::with_capacity(columns * 2);
     for column in 0..columns {
-        constraints.push(Constraint::Ratio(1, columns as u32));
+        let extra = if column + 1 == columns { remainder } else { 0 };
+        constraints.push(Constraint::Length((column_width + extra) as u16));
         if column + 1 < columns {
             constraints.push(Constraint::Length(HELP_GUTTER as u16));
         }
